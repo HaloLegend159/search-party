@@ -316,6 +316,14 @@ body.held #wall { display: none; }
 #hVoting .crew.many { gap: .3em .7em; } #hVoting .crew.many .person { width: 4.3em; font-size: .68em; }
 .cards.tiny .who { flex-wrap: nowrap; align-items: center; }
 .cards.tiny .tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cards.tiny .who { flex: none; }
+/* Fill the Blank: a long list that scrolls */
+#hReveal .drop { position: relative; } #hReveal .drop > .search { position: relative; z-index: 2; background: var(--paper); }
+#hRows { display: block; flex: none; max-height: none; padding: 0; will-change: transform; }
+#hRows li { height: 3em; } #hRows .tx { font: 400 1.75em/1.2 var(--display); } #hRows .rk { width: 2.2em; font-size: 1.5em; }
+#hRows li.top { background: none; } #hRows li.hit, #hRows li.top.hit { background: var(--yellow); }
+#pText { text-overflow: ellipsis; }
+#hRows li.open .tx { animation: none; }
+#sBody .rows .rk { min-width: 1.9em; }
 </style>
 </head>
 <body>
@@ -333,7 +341,7 @@ body.held #wall { display: none; }
     <button id="soloBtn" class="pale">Play solo</button>
   </div>
   <p class="err" id="introErr" role="status"></p>
-  <p class="fine">Rankings are Google's own US search suggestions from December 2026, with near-repeats combined. Not made by or connected to Google.</p>
+  <p class="fine"><span class="live"></span> Not made by or connected to Google.</p>
 </section>
 
 <!-- Solo -->
@@ -358,6 +366,7 @@ body.held #wall { display: none; }
         <div class="crowd" id="hPlayers"></div>
         <div class="games" id="hGames" role="group" aria-label="Game"></div>
         <div class="settings">
+          <label>Questions<select id="optCat"><option value="">Everything</option></select></label>
           <label>Length<select id="optLen"><option value="0">Short</option><option value="1" selected>Normal</option><option value="2">Long</option></select></label>
           <label>Timer<select id="optTime"><option value=".7">Quick</option><option value="1" selected>Normal</option><option value="1.6">Relaxed</option></select></label>
           <label>Next round starts<select id="optAuto"><option value="1">By itself</option><option value="">When I say so</option></select></label>
@@ -385,7 +394,7 @@ body.held #wall { display: none; }
     </div>
   </div>
   <footer>
-    <p class="fine">Rankings are Google's US search suggestions, December 2026, near-repeats combined. Not connected to Google.</p>
+    <p class="fine"><span class="live"></span> Not connected to Google.</p>
     <button id="hLobbyBtn" class="pale">Back to lobby</button>
     <button id="hAgain">Play again</button>
     <button id="hNext" class="stagebtn"><i></i><span></span></button>
@@ -426,7 +435,7 @@ body.held #wall { display: none; }
       <label for="pText" id="pAsk"></label>
       <input type="text" id="pText" maxlength="32" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your answer">
       <p id="pOops" role="status"></p>
-      <button type="button" id="pBet" aria-pressed="false"><i></i><span><b>Call it #1</b>Double points if you're right, zero if you're not</span></button>
+      <button type="button" id="pBet" aria-pressed="false"><i></i><span><b>Call it top 10</b>Double points if you're right, zero if you're not</span></button>
       <button id="pLock">Lock it in</button>
     </form>
     <div id="pChoose" hidden><p id="pAsk2"></p><div id="pOpts"></div></div>
@@ -2762,7 +2771,7 @@ var qrcode = function() {
 }));
 </script>
 <script>
-// ---- The questions. One per line: the search, then >> and its answers in Google's order.
+// ---- Saved answers, only used when Google can't be reached. The search, then >> and its answers in order.
 // ---- {braces} mark the word to guess, and ^ adds other wordings that also count.
 const BOARDS = String.raw`
 why is my cat so >> {clingy} all of a sudden | {vocal}^loud^noisy^talkative^chatty | {hungry} all the time | {affectionate} all of a sudden^cuddly^loving^lovey | {cute}^adorable | {small}^tiny^little | {needy} all of a sudden
@@ -2853,87 +2862,7 @@ can you swim >> in the great {salt lake} | in {crater lake} | with an {apple wat
   }) };
 });
 const lines = t => t.trim().split("\n");
-// Fake It: the search, the real ending, then two endings the game made up
-const FAKE_IT = lines(String.raw`
-is it illegal to >> talk to dolphins >> wear a cape on a bus | own more than six ladders
-why do people >> put ducks on jeeps >> clap when the plane lands | name their boats
-how to survive a >> falling elevator >> family road trip | swarm of moths
-why do cats >> put their butt in your face >> hate closed doors | knock over one specific cup
-why do men >> take so long to poop >> refuse to ask for directions | stand like that at barbecues
-why do babies >> stare at me >> laugh at ceiling fans | smell like bread
-names for a >> goose >> haunted canoe | very small horse
-world's largest >> ball of twine >> bowl of gravy | rubber boot
-fear of >> long words >> mall santas | slow elevators
-can you own a >> ferret in california >> lighthouse in ohio | retired circus bear
-who invented the >> high five >> spork | snooze button
-how much does a >> gold bar weigh >> cloud weigh | bounce house cost
-why does my dog >> smell like fish >> hate my uncle | sit on my left foot
-songs about >> jane >> divorce and trucks | cold pizza
-jokes about >> getting old and forgetful >> plumbers | forgetting your anniversary
-how to train a >> cat to use the toilet >> husband | squirrel to bring you money
-my neighbor >> is a vtuber >> keeps mowing at night | has too many roosters
-how to fix a >> hole in a squishy >> bad haircut in one day | wobbly restaurant table
-how to build a >> better boy >> hot tub out of hay | moat
-where is the >> ark of the covenant >> middle of nowhere | any key
-is a hot dog a >> good source of protein >> breakfast food | salad in canada
-what to wear to a >> massage >> demolition derby | custody hearing
-how to catch a >> dirtbag >> loose chicken | cheating spouse with a drone
-how to win >> the peg game at cracker barrel >> a staring contest with a cat | an argument with my wife
-why are cats so >> good at catching mice >> rude in the morning | suspicious of cucumbers
-allergic to >> water >> mondays | my boyfriend
-is it bad to >> wear black to a wedding >> eat soup in the shower | wave at strangers on purpose
-what rhymes with >> orange >> refrigerator | nebraska
-can you bring a >> curling iron on a plane >> rotisserie chicken into a movie | sword on a cruise
-how to start a >> raid in minecraft >> cult for beginners | conga line at a funeral
-why is florida >> not considered the south >> shaped like that | full of lizards
-do sharks have >> tongues >> feelings about boats | best friends
-dreaming about >> teeth falling out >> being late for a test | an angry horse
-how to say i love you in >> morse code >> pig latin | whale
-how to beat >> the cracker barrel game >> a crane machine | my dad at horseshoes
-how to talk to >> a real person at the irs >> teenagers | a ghost politely
-am i too old to >> trick or treat >> learn the drums | live with my mom
-why do dogs >> howl at sirens >> spin before they lie down | hate the vacuum
-can you microwave >> styrofoam >> a wet book | cold fries twice
-i accidentally ate >> moldy bread >> a dog treat | a silica gel packet
-how to carve a >> pumpkin in minecraft >> bar of soap into a duck | canoe
-can you swim >> in the great salt lake >> in a suit of armor | after eating a burrito
-how to pronounce >> worcestershire >> my own last name | quinoa
-what happens if you swallow >> gum >> a watermelon seed | a bug while biking
-movies about >> the salem witch trials >> talking boats | men who love trains
-what is the fastest >> mile ever ran >> way to eat a pie | animal on ice
-how to wrap a >> brisket in butcher paper >> bicycle | gift with no tape
-how to make a >> killing >> hat out of newspaper | cat like you
-are there more >> doors or wheels >> cows or people | left shoes or right shoes
-what time does the moon >> close >> need to be home | get off work
-can cows >> walk down stairs >> be ticklish | get sunburned
-can you rent a >> goat to eat your grass >> grandma for the day | fire truck
-how to unboil >> an egg >> spaghetti | a lobster
-do crabs think >> fish can fly >> we walk funny | about the beach
-`).map(l => { const [ask, truth, lies] = l.split(" >> "); return { ask, truth, lies: lies.split(" | ") }; });
-// Real or Fake: Google suggests every one of these...
-const REALS = lines(String.raw`
-how to survive a goose attack
-can you microwave a candle
-can you mail a potato
-is cereal a soup
-do fish get thirsty
-can you knit with spaghetti
-can turtles feel their shell
-do worms have birthdays
-how to gift wrap a ladder
-why do pigeons bob their heads
-is water wet
-can you swim in jello
-can chickens eat waffle cones
-how to become a pirate legend
-why do men twitch in their sleep
-why do men paint their nails black
-how to survive a polar bear attack
-can you own a monster truck in gta 6
-is it illegal to drive barefoot
-why do babies sleep with their arms up
-`).concat(FAKE_IT.map(f => f.ask + " " + f.truth));
-// ...and had nothing at all for these when they were checked
+// Real or Fake: made-up searches. Each one is checked with Google again before it is used.
 const NOPES = lines(String.raw`
 why does my cat hate tuesdays
 can chickens eat birthday candles
@@ -2986,55 +2915,68 @@ do sharks have favorite boats
 names for a nervous tractor
 why do babies distrust hats
 how to win at hide and seek with a giraffe
+can you laminate a pancake
+how to file taxes for a scarecrow
+why does my ceiling fan know my name
+do lobsters enjoy jazz
+how to iron a tortilla for company
+is it legal to own a retired elevator
+why do ducks avoid my cousin
+how to baptize a lawn chair
+can a moose use a drive thru
+what to feed a haunted canoe
+how to alphabetize gravel
+why is my couch getting taller
+do snowmen need passports
+how to interview a pumpkin
+can you return a sunset
+why does my mailbox face north now
+how to teach a turtle to parallel park
+best shoes for walking on gravy
+how to unfriend a lighthouse
+do trombones expire
+can you vacuum a lake with permission
+why is my sandwich facing the wall
+how to tuck in a tractor
+what to say to a disappointed goose
+how to wake up a sleeping bagel
+can chickens sue
+why do pickles avoid eye contact
+how to give a haircut to a cactus
+is my toaster older than me
+do clouds get ticklish
+how many trumpets fit in a bathtub
+how to gently evict a snowman
+why does my lamp smell confident
+can you knit a driveway
+what do spoons dream about
+how to fax a sandwich to ohio
+is it rude to outrun a parade
+do vending machines get lonely at night
+how to spot a fake potato
+why is my garden hose laughing
+can a llama be a notary
+how to rent a thunderstorm
+why do my gloves hate each other
+how to train for a staring contest with a statue
+can you put a hat on a waterfall
+what size pants does a flamingo wear
+how to calm down a nervous blender
+do penguins believe in tuesdays
+how to pack a lunch for a ghost
+why is the parking lot following me
+can a trampoline be too honest
+how to teach a goat to use coupons
+where do unused elevators go
+how to break in a new hammer emotionally
+is soup afraid of forks
+how to say hello to a barn
+why does my rake look tired
+can you overwater a bicycle
+how to win back a jealous parrot
+do bagels remember being dough
 `);
-// Worst Search Ever: starts for people to finish
-const STARTS = lines(String.raw`
-how to apologize to a
-is it normal to
-why does my uncle always
-how to hide a
-signs your boss is secretly a
-can you get fired for
-how to politely leave a
-what to do if your grandma
-is it too late to return a
-how to make friends at a
-why is there a raccoon in my
-how to explain to my wife that i bought a
-things you should never say to a
-can you go to jail for
-how to look busy while
-my doctor laughed at my
-what is the worst thing to bring to a
-how to tell your roommate to stop
-why does it smell like
-how to win a fight against a
-dating tips for people who
-how many hot dogs until
-how to get kicked out of
-is my horse mad at me because
-what not to put in a
-how to fake a
-help my kid just swallowed the neighbor's
-cheapest way to
-why did my date bring a
-how to become famous for
-do ghosts ever
-how long can a man go without
-what to name a boat that
-easy excuses for missing
-can i legally marry a
-how to impress a
-how to convince the police that
-worst thing to yell at a
-is it illegal to put a
-how to stop crying at
-what happens if you feed a pigeon
-famous last words before
-how do i tell my dad i broke his
-best place to hide from
-why does everyone at the gym
-`);
+const CHECKED = 51; // this many at the front had no match in December 2026, for when Google can't be reached
 const VALUE = [1000, 800, 650, 500, 400, 300, 250, 200, 150, 100]; // points for #1, #2, ...
 const REAL = 50; // not on the board, but Google says people do search it
 
@@ -3048,7 +2990,7 @@ const RELAYS = [
   "wss://mqtt.eclipseprojects.io:443/mqtt",
   "wss://test.mosquitto.org:8081/mqtt",
 ];
-const TOPIC = "searchparty-hl159/v2/";
+const TOPIC = "searchparty-hl159/v3/";
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
@@ -3125,32 +3067,230 @@ function typos(a, b) {
 }
 // People sometimes type the whole search, so drop the part that was already there
 const justAnswer = (guess, ask) => { const g = tidy(guess), a = tidy(ask) + " "; return g.startsWith(a) && g.length > a.length ? g.slice(a.length) : g; };
-function findRow(guess, board) {
-  const g = words(justAnswer(guess, board.ask)), whole = g.join("");
-  if (!whole) return -1;
-  const all = board.rows.flatMap((r, row) => [...r.keys, r.full].map(k => ({ row, w: words(k) })));
-  const same = all.find(k => k.w.join("") === whole);
-  if (same) return same.row;
-  // "lick me" counts for "lick". The most specific answer wins.
-  const inside = all.filter(k => k.w.every(x => g.includes(x))).sort((a, b) => b.w.join("").length - a.w.join("").length)[0];
-  if (inside) return inside.row;
-  const near = all.map(k => { const s = k.w.join(""), n = Math.min(s.length, whole.length); return { row: k.row, d: typos(s, whole), ok: n >= 8 ? 2 : n >= 5 ? 1 : 0 }; })
-    .filter(k => k.d <= k.ok).sort((a, b) => a.d - b.d)[0];
-  return near ? near.row : -1;
-}
 
-// ---- Ask Google itself about answers that aren't on the board ----
+// ---- Live answers: everything below asks Google while you play ----
+// Google only offers 10 to 15 suggestions at a time, in order of popularity. Long lists come from
+// asking again with each letter of the alphabet, then with pairs of letters.
 let asks = 0;
-function isSearched(ask, guess) {
+const FRESH = 24 * 36e5; // look an answer up again after a day
+const Google = { fails: 0, downUntil: 0, client: "chrome", busy: 0, line: [], memory: new Map() };
+const isDown = () => Date.now() < Google.downUntil;
+
+function fetchSuggestions(q, client) {
   return new Promise(done => {
-    const cb = "sp_google_" + ++asks, tag = document.createElement("script"), want = tidy(ask + " " + justAnswer(guess, ask));
-    const finish = yes => { clearTimeout(t); tag.remove(); window[cb] = () => {}; done(yes); };
-    const t = setTimeout(() => finish(null), 3500) // null means Google could not be reached;
-    window[cb] = d => finish(Array.isArray(d) && Array.isArray(d[1]) && d[1].some(x => (tidy(String(x)) + " ").startsWith(want + " ")));
-    tag.onerror = () => finish(null);
-    tag.src = "https://suggestqueries.google.com/complete/search?client=firefox&hl=en&gl=us&callback=" + cb + "&q=" + encodeURIComponent(want);
+    const cb = "sp_google_" + ++asks, tag = document.createElement("script");
+    let answer; // undefined: it never called back
+    const finish = () => { clearTimeout(t); tag.remove(); window[cb] = () => {}; done(answer); };
+    const t = setTimeout(finish, 4000);
+    window[cb] = d => { if (Array.isArray(d) && Array.isArray(d[1])) answer = d[1].map(String); };
+    tag.onload = tag.onerror = finish;
+    tag.src = `https://suggestqueries.google.com/complete/search?client=${client}&hl=en&gl=us&callback=${cb}&q=${encodeURIComponent(q)}`;
     document.head.append(tag);
   });
+}
+// Returns a list, most popular first, or null when Google can't be reached. Six at a time at most.
+async function suggest(q) {
+  const old = Google.memory.get(q);
+  if (old && Date.now() - old.at < FRESH) return old.list;
+  if (isDown()) return null;
+  if (Google.busy >= 6) await new Promise(go => Google.line.push(go));
+  Google.busy++;
+  let list;
+  try {
+    if (!isDown()) list = await fetchSuggestions(q, Google.client);
+    if (!list && Google.client === "chrome" && !isDown()) { // some browsers refuse that one, so try the other
+      list = await fetchSuggestions(q, "firefox");
+      if (list) Google.client = "firefox";
+    }
+  } finally { Google.busy--; const go = Google.line.shift(); if (go) go(); }
+  if (!list) { if (++Google.fails >= 4) { Google.downUntil = Date.now() + 90000; Google.fails = 0; } showLive(); return null; }
+  Google.fails = 0; Google.worked = true;
+  list = list.map(x => x.toLowerCase().trim());
+  Google.memory.set(q, { at: Date.now(), list });
+  showLive();
+  return list;
+}
+function showLive() {
+  document.querySelectorAll(".live").forEach(e => { e.textContent = isDown() ? "Google can't be reached, so these are saved answers from December 2026." : "Answers are looked up live from Google's US search suggestions."; });
+}
+
+// Party games shouldn't throw up anything grim or graphic
+const NO = /\b(sex\w*|porn\w*|nudes?|naked|nudity|penis\w*|vagin\w*|boobs?|breasts?|nipples?|orgasm\w*|masturbat\w*|condoms?|viagra|rap(e|ed|ist)|suicid\w*|kill (myself|yourself|someone|my|a person)|murder\w*|hitler|nazis?|holocaust|slave\w*|meth|cocaine|heroin|fentanyl|weed|marijuana|cannabis|edibles?|lsd|shrooms|overdos\w*|cancer\w*|tumou?rs?|hiv|aids|stds?|herpes|abort\w*|miscarr\w*|dying|died|terroris\w*|bombs?|guns?|shoot\w*|molest\w*|pedo\w*|incest|anal|cum|bdsm|onlyfans|hentai|xxx|milf|erect\w*|fuck\w*|shit\w*|bitch\w*|sluts?|whores?|fag\w*|nigg\w*|retard\w*|hate me|love me|hit me|self harm|anorexi\w*|bulimi\w*)\b/;
+const after = (text, ask) => text.startsWith(ask + " ") ? text.slice(ask.length + 1).trim() : "";
+
+// ---- Whole endings, near-repeats left out (Top Result, Work Backwards, Higher or Lower, Put It in Order) ----
+const DULL = new Set("a an the my your their its his her to in on at of for with from and or is are was be been do does did it this that when while if so much all some more most very really me you i we they he she them someone something get go have has can sudden time by as after before no not".split(" "));
+const savedAnswers = new Map(BOARDS.map(b => [b.ask, b]));
+async function endings(ask) {
+  const list = await suggest(ask + " "), b = savedAnswers.get(ask);
+  if (!list) return b ? b.rows.map(r => r.full) : null;
+  const kept = [];
+  for (const text of list) {
+    const end = after(text, ask);
+    if (!end || end.length > 42 || NO.test(text)) continue;
+    const w = tidy(end).split(" ").filter(x => !DULL.has(x)).map(stem), use = w.length ? w : tidy(end).split(" ");
+    if (kept.some(k => k.use[0] === use[0] || use.every(x => k.use.includes(x)) || k.use.every(x => use.includes(x)))) continue;
+    kept.push({ end, use });
+  }
+  return kept.slice(0, 10).map(k => k.end);
+}
+// Fake It: only the very first suggestion will do. If it can't be used, the question is skipped.
+async function topEnding(ask) {
+  const list = await suggest(ask + " ");
+  if (!list) return savedAnswers.has(ask) ? savedAnswers.get(ask).rows[0].full : null;
+  const end = list.length ? after(list[0], ask) : "";
+  return end && end.length <= 46 && !NO.test(list[0]) ? end : null;
+}
+
+// ---- One-word answers, up to 500 of them in order (Fill the Blank, Three Strikes, Daily Search) ----
+const LINKS = new Set("and or with without for in on at to if when while after before from by during because but as vs near every that who than using through under over into inside again now today online free easy fast recipe recipes meaning cost make weigh live lyrics ideas everyday daily safely step youtube reddit quickly properly quotes".split(" "));
+const FILLER = new Set("good best old new big small little other different real own certain long next last first top one two three four five not no more most as".split(" "));
+function oneWord(end) {
+  const t = end.replace(/[^\p{L}\p{N}' -]/gu, " ").split(/\s+/).filter(Boolean);
+  while (t.length > 1 && /^(a|an|the|my|your|our|his|her|their|some)$/.test(t[0])) t.shift();
+  const w = (t[0] || "").replace(/^['-]+|['-]+$/g, "");
+  if (w.length < 2 || !/^[\p{L}][\p{L}'-]*$/u.test(w) || DULL.has(w) || LINKS.has(w)) return null;
+  const alone = t.length === 1 || LINKS.has(t[1]);
+  return alone ? { w, alone } : FILLER.has(w) ? null : { w, alone, both: wordKey(w + t[1]) }; // "icecream" finds "ice cream"
+}
+const wordKey = w => stem(tidy(w).replace(/ /g, ""));
+function newList(ask) { return { ask, found: new Map(), full: [], tried: new Set(), words: [] }; }
+function takeIn(L, list, depth) {
+  list.forEach((text, pos) => {
+    const end = after(text, L.ask), o = end && !NO.test(text) ? oneWord(end) : null;
+    if (!o) return;
+    const k = wordKey(o.w), score = depth * 100 + pos + (o.alone ? 0 : 8), was = L.found.get(k);
+    const x = was || { w: o.w, k, score, times: 0, both: [] };
+    x.times++; x.score = Math.min(x.score, score);
+    if (o.both && x.both.length < 6 && !x.both.includes(o.both)) x.both.push(o.both);
+    L.found.set(k, x);
+  });
+}
+function rank(L) {
+  L.words = [...L.found.values()].sort((a, b) => a.score - b.score || b.times - a.times || (a.w < b.w ? -1 : 1)).slice(0, 500);
+  return L;
+}
+async function wordList(ask) {
+  const L = newList(ask);
+  try { const old = JSON.parse(store.get("list." + ask)); if (old && Date.now() - old.at < FRESH) { L.words = unpack(old.words); L.done = true; return L; } } catch {}
+  const first = await suggest(ask + " ");
+  if (!first) {
+    const b = savedAnswers.get(ask);
+    if (!b) return null;
+    L.words = b.rows.map(r => r.key).filter(k => !k.includes(" ")).map(w => ({ w, k: wordKey(w) }));
+    L.done = true;
+    return L;
+  }
+  takeIn(L, first, 0);
+  await Promise.all([..."abcdefghijklmnopqrstuvwxyz"].map(async c => {
+    const list = await suggest(ask + " " + c);
+    if (list) { takeIn(L, list, 1); if (list.length >= 9) L.full.push(c); }
+  }));
+  return rank(L);
+}
+// Keeps going until there are 500, the letters run out, or stop() says so
+async function growList(L, stop = () => false) {
+  if (L.done) return L;
+  const pairs = [..."aeiourhltnpcmsuwy"].flatMap(b => L.full.sort().map(a => a + b)).filter((p, i, all) => all.indexOf(p) === i).slice(0, 170);
+  const worker = async () => {
+    while (pairs.length && L.found.size < 500 && !stop() && !isDown()) {
+      const list = await suggest(L.ask + " " + pairs.shift());
+      if (list) takeIn(L, list, 2);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  rank(L);
+  if (L.found.size >= 500 || !pairs.length) L.done = true;
+  if (L.done) keepList(L);
+  return L;
+}
+const pack = list => list.map(x => [x.w, ...(x.both || [])].join("/")).join(" ");
+const unpack = text => text.split(" ").map(x => { const [w, ...both] = x.split("/"); return { w, k: wordKey(w), both }; });
+function keepList(L) {
+  try {
+    const keys = JSON.parse(store.get("lists") || "[]").filter(k => k !== L.ask);
+    keys.push(L.ask);
+    while (keys.length > 60) localStorage.removeItem("searchparty.list." + keys.shift());
+    store.set("lists", JSON.stringify(keys));
+    store.set("list." + L.ask, JSON.stringify({ at: Date.now(), words: pack(L.words) }));
+  } catch {}
+}
+const pointsAt = i => i === 0 ? 1000 : Math.max(100, Math.round((1000 - 900 * Math.log(i + 1) / Math.log(500)) / 10) * 10);
+const onlyWord = text => { const w = tidy(text).split(" ").filter(x => !SKIP.has(x)); return w[w.length - 1] || ""; };
+// Where a guess sits in the list, or -1. A misspelling counts unless it is a real search of its own.
+async function placeWord(L, text) {
+  const w = onlyWord(justAnswer(text, L.ask)), k = wordKey(w);
+  if (!k) return { row: -1, real: false };
+  let same = L.words.findIndex(x => x.k === k);
+  if (same < 0) same = L.words.findIndex(x => x.both && x.both.includes(k));
+  if (same >= 0) return { row: same };
+  const real = await isSearched(L.ask, w), ok = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
+  if (!real && ok) {
+    let best = -1, d = ok + 1;
+    L.words.forEach((x, i) => { if (Math.abs(x.k.length - k.length) > ok) return; const n = typos(x.k, k); if (n < d) { d = n; best = i; } });
+    if (best >= 0) return { row: best };
+  }
+  return { row: -1, real };
+}
+
+// ---- Each game has its own questions, sorted into categories ----
+const POOL = {};
+for (const line of lines(String.raw`
+blank::Animals::can dogs eat | can cats eat | can chickens eat | can rabbits eat | can horses eat | can guinea pigs eat | can hamsters eat | can turtles eat | can birds eat | can squirrels eat | can ducks eat | can pigs eat | can goats eat | are dogs allergic to | are cats afraid of
+blank::Food::can you freeze | can you eat raw | can you microwave | can you air fry | how to cook | how to make homemade | what goes with | how many calories in | how to grill | how to peel | how to store | what to serve with | recipes with | how to season | is it bad to eat too much
+blank::People::gifts for | how to become a | jokes about | quotes about | nicknames for | how to talk to | jobs for | costumes for | haircuts for | poems about | allergic to | names that mean | how much do | how tall is | what do women want
+blank::Home and yard::how to get rid of | how to clean | how to remove | how to fix a | how to build a | how to paint a | how to install a | what kills | how to hang a | how to organize a | how to sharpen a | how to grow | when to plant | how to prune
+blank::Tech and games::how to delete | how to play | games like | how to download | how to turn off | apps for | websites like | how to connect | how to use | apps like | how to reset | how to beat | how to cancel | cheats for
+blank::Movies and music::songs about | movies about | shows like | movies like | movies with | bands like | books about | books like | anime like | documentaries about | movies set in | songs with the word | who plays
+blank::World::things to do in | how to say hello in | facts about | pictures of | flights to | where is | capital of | weather in | best time to visit | history of | how far is | population of | moving to | cost of living in
+blank::Everyday life::fear of | dreaming about | how to spell | how to pronounce | what rhymes with | another word for | how to stop | opposite of | how to fold | how to tie a | how to be more | why am i so | how to draw | what does it mean to be
+top::Animals::why does my dog | why does my cat | why is my cat so | why do dogs | why do cows | why do birds | why do horses | how long do dogs | do snakes have | do penguins have | how do bees | why do cats | can a shark | how smart are | do fish
+top::Food::what to do with leftover | how to make a | how long to boil | is pizza | is cheese | why is coffee | why is my bread | how long does chicken | what is in a | why are eggs | how to cut a | can you put | is popcorn | why is chocolate
+top::People::why do men | why do women | why do people | why do babies | why do kids | why do old people | why do teenagers | how to impress a | what to say when someone | how to ask a girl | how to tell if someone | why does my husband | why does my wife | my boss
+top::Home and yard::how to unclog a | how to clean a | why is my car | why is my refrigerator | why is my toilet | why is my dryer | why is my grass | how often should you | how to get smell out of | how to hide | why does my house | my dishwasher | how long does paint | why is my air conditioner
+top::Tech and games::why is my phone | why is my wifi | why is my computer | is roblox | is minecraft | how to screenshot on | why is my tv | why is my laptop | how do i find my | can you play | is fortnite | why is my printer | how to block | what is a good
+top::Movies and music::who is the richest | is harry potter | is star wars | what happened to | who won the | how old is | who sings | how did batman | is shrek | why did spongebob | where was | how many movies | is spongebob | how long is the movie
+top::World::what is the biggest | how deep is the | why is the sky | why is nebraska | who invented the | why is the ocean | why is florida | why is canada | what is the smallest | how old is the | how cold is | why is texas | what is the longest | is antarctica
+top::Everyday life::what to wear to a | am i too old to | why do my feet | why does my stomach | why do i always | how to get better at | is it bad to | why is my eye | how do i know if | why is monday | is it normal to | should i | how long does it take to | why do we
+reverse::Animals::how to train a | names for a | how long are | how to pet a | what do owls | how big is a | why do wolves | how fast can a | how to catch a | how to take care of a | are spiders | where do | dog breeds that | how to feed a
+reverse::Food::how to carve a | how to eat a | best pizza in | how to make coffee | what does | how to melt | what is the healthiest | how to thicken | how do you make | easy dinner | side dishes for | how to crack an | what wine goes with
+reverse::People::i lost my | how to write a | how to apologize to | baby names that | how to get over a | what to get my | how to flirt with | how to be a good | what to say to a | wedding | first date | best man | how to get a girl | how to meet
+reverse::Home and yard::how to wrap a | how to start a | how to decorate a | how to jump start a | how to change a | how to stop a | how to mow a | what color should i paint my | how to iron a | how to patch a | how to load a | how much does it cost to build a | how to plunge a | how to keep
+reverse::Tech and games::how to make a minecraft | how to mute | how to charge | how to zoom | how to unlock | best phone for | how to edit | how to record | best game | how to restart | how to breed | how to find diamonds in | how to throw | how to sign out of
+reverse::Movies and music::who played | how to dance | how to sing | how to play guitar | what is the most watched | best movie | who wrote | how does the movie | when does season | how to read | lyrics to | how to whistle | best album | where to watch
+reverse::World::what is the hardest | what is the fastest | world's largest | what is the capital of | how many people live in | when is | who was the first | when did | what language do they speak in | how hot is | how many states | what time is it in | where was the
+reverse::Everyday life::how to do a | how to win | can you swim | can you bring a | how to survive a | how to get rich | how to fall asleep | how to say no to | what day is | how to shave | how to pack a | how to make money | what should i | how to wake up
+fake::Animals::is a zebra >> white with black stripes on purpose; just a loud horse | can cows >> be ticklish; get sunburned | do cats know >> they are cats; my work schedule | can you keep a >> raccoon as a pet; moose in ohio | why do goats >> scream like my aunt; stand on cars | do dogs know >> when it's friday; they are short | how to tell if a snake >> likes you; is just a stick | can parrots >> hold a grudge; order pizza | why are pigeons >> not in charge; always walking | do worms >> have birthdays; yawn | how to befriend a >> crow with snacks; possum | why do owls >> look disappointed; hate mornings | what do bears >> do on their day off; think of tents
+fake::Food::is a hot dog a >> breakfast food; salad in canada | can you put a >> pizza in the dryer; whole egg in coffee | is it safe to eat >> snow from the roof; a candle a little bit | why does milk >> make me angry; taste better at grandma's | how to eat >> soup in the car; a pineapple with dignity | what does moose >> meat pair with; taste like to a moose | why is cheese >> so expensive now; yellow on purpose | can you drink >> pickle juice every day; from a fish tank once | who invented pizza >> rolls and is he okay; with pineapple | why does toast >> land butter side down; make me sad | is ketchup >> a smoothie; a vegetable in school | how much cheese is >> too much cheese; in one cow | can you get sick from >> eating only fries; old honey
+fake::People::how to tell your boss >> you are allergic to mondays; he has spinach in his teeth | why does my dad >> stand in the garage; whistle at the thermostat | how to politely >> leave a baby shower; ask for your ladder back | my husband thinks >> he can beat a goose; he is a chef now | how to convince your parents >> to buy a goat; that you are asleep | why are grandpas >> always cold; so good at naps | can you marry >> a bridge; your roommate for taxes | how to break up with >> a gym; your barber | why do dads >> sneeze so loud; love the thermostat | how to ignore >> a phone call politely; your own birthday | why does everyone >> hate my truck; own the same chair | how to get your kid to >> stop meowing; like soup | why do grandmas >> keep candy in every room; hide money in books
+fake::Home and yard::how to hide a >> pool from the neighbors; dent from my wife | why is there a >> shoe in my yard; bee in my oven | how to scare away >> salespeople; geese with music | can you paint >> grass green; a refrigerator with nail polish | my neighbor's tree >> is judging me; drops fruit on my car | why does my basement >> smell like pickles; hum at night | what to do with old >> bowling balls; keys that open nothing | how to move a >> piano alone; hot tub with friends | can you put a couch >> on the roof; through a window | why does my garage >> have a drain; smell like soup | how to get gum out of >> a dog; your grandma's couch | how to get a bird out of >> your chimney; a grocery store | can a toilet >> freeze solid; explode from a cherry bomb
+fake::Tech and games::why does siri >> laugh at me; know my cousin | can alexa >> hear my dog; call my mom by accident | how to get unbanned from >> a bowling alley; farmville | what happens if you drop your phone in >> soup; a volcano | how to look good on >> a security camera; zoom while lying down | can you get fired for >> replying all; playing solitaire | why does my phone think >> i live in ohio; i am my brother | how to email >> the president; a whole school by mistake | can a robot >> feel lonely; be my landlord | why do gamers >> wear headphones to dinner; yell at tables | how to win at >> musical chairs; monopoly without family fights | what does the red button >> on my remote do; in the elevator do | is my computer >> haunted; mad at me
+fake::Movies and music::is shrek a >> documentary; good dad | why did darth vader >> never take a nap; need a cape | how many pants does >> the hulk own; a cowboy need | is die hard >> a christmas movie for kids; based on my uncle | can batman >> cook; legally drive that car | why does scooby doo >> wear a collar but no pants; talk like that | who would win in a fight >> superman or a train; two ducks or a goose | how old is yoda in >> dog years; high school | why do pirates >> say arr; have parrots | what does the fox >> actually say; do for work | why is batman >> always tired; so rich | is santa >> on a payroll; left handed | how long would it take to walk to >> mordor from omaha; the moon in boots
+fake::World::why is ohio >> like that; shaped like a heart | is australia >> upside down; a real place | can you fall off >> the grand canyon by accident; the earth at the poles | why does the moon >> follow my car; look big on tuesdays | what happens if you dig a hole >> to china in texas; under a hot tub | how many people have >> been hit by a coconut; the same birthday as me | is it possible to >> outrun a storm on a bike; sneeze with your eyes open | who owns >> the moon legally; the north pole | why is iceland >> green and greenland ice; so expensive | can you buy a >> mountain; small country cheap | why do people move to >> alaska; arizona in july | what country has >> no dogs; the best sandwiches | can you live in >> an airport forever; a lighthouse for free
+fake::Everyday life::is it illegal to >> wear a cape on a bus; own more than six ladders | how to pretend to >> know about wine; be asleep | why does my left >> shoe wear out first; hand feel smarter | what happens if you never >> cut your toenails; return a library book | how to get out of >> jury duty with a costume; a group chat | why do i sneeze >> when i eat mints; exactly three times | is it weird to >> clap at a sunset; eat dinner at four | can you sleep >> with your eyes open; in a hammock forever | how to win an argument >> with a toddler; when you are wrong | what happens if you swallow >> a watermelon seed; a bug while biking | how to hide from >> your own party; a chatty neighbor | why do i feel like >> a houseplant; someone moved my chair | can you be allergic to >> your boss; mondays
+funny::Animals::my cat will not stop | how to break it to my dog that | things you should never whisper to a horse | why is there a raccoon in my | is my horse mad at me because | how to win a fight against a | what happens if you feed a pigeon | signs your goldfish is secretly | how to smuggle a goat into | worst name for a guard dog | my parrot keeps telling people | how to politely ask a bear to
+funny::Food::what not to put in a | how many hot dogs until | worst pizza topping besides | my soup is | can you deep fry a | why does my sandwich smell like | recipes that will end a | things to yell in a fancy restaurant | how to ruin | the secret ingredient is | new ice cream flavor | what to serve your worst enemy
+funny::People::how to apologize to a | what to do if your grandma | dating tips for people who | why did my date bring a | my doctor laughed at my | how to explain to my wife that i bought a | why does my uncle always | how do i tell my dad i broke his | how to flirt with a | help my kid just swallowed the neighbor's | worst thing to say at a wedding | how to tell your roommate to stop
+funny::Home and yard::how to hide a giant | why is my basement full of | my neighbor caught me | how to get a stain out of | cheapest way to | things found behind my couch | how to turn a bathtub into a | why does it smell like | my toilet is possessed by | how to trap a | reasons to put a fence around | is it too late to return a
+funny::Tech and games::my search history is mostly | how to delete a video of me | why did my phone autocorrect to | worst password | how to get banned from | my robot vacuum ran away with | alexa please stop | new app that lets you | how to confuse a | video game about a | why does my smart fridge | error message
+funny::Movies and music::worst movie title | the sequel nobody asked for | a love song about | i was banned from the theater for | superhero whose only power is | reality show where strangers | how to dance like a | a musical about | the villain was actually | my band is called | deleted scene where | how to become famous for
+funny::World::things to do in omaha when | worst souvenir | is it legal in texas to | how to get kicked out of | my flight was delayed because of a | a statue of | the moon is actually | world record for most | what aliens think when they see | nebraska is famous for | how to start a country with | history's dumbest war was over
+funny::Everyday life::signs your boss is secretly a | reasons i was fired from | how to politely leave a | how to look busy while | what is the worst thing to bring to a | easy excuses for missing | how to convince the police that | is it too soon to | worst thing to yell at a | how to stop crying at | can you go to jail for | famous last words before
+strikes::Mix::can babies eat | can toddlers eat | can parrots eat | can deer eat | can rats eat | can monkeys eat | can you fry | can you compost | can you recycle | can you reheat | how to roast | how to steam | how to pickle | how to marinate | how to thaw | how to chop | how to ripen | how to wash | how to polish | how to stain | how to propagate | how to identify | how to tame | how to trap | how to raise | songs like | singers like | podcasts about | musicals about | paintings of | costume ideas for | cakes for | tattoos for | shoes for | vitamins for | exercises for | stretches for | how to say thank you in | how to say goodbye in | things that are | animals that | foods that are | countries that | how to measure | how to calculate | how to avoid | how to treat | how to prevent | how to celebrate | how to teach | how to learn | how to sell | how to ship | how to pack | how to collect | how to organize | how to decorate | how to paint | how to sew a | how to knit a
+daily::Mix::can fish eat | can mice eat | can sheep eat | can bearded dragons eat | can parakeets eat | can geese eat | can ferrets eat | can iguanas eat | how to bake | how to boil | how to smoke a | how to slice | how to blend | how to dehydrate | how to juice | how to reheat frozen | soup with | salad with | what to eat with | pasta with | why do we need | how to protect | how to repair | how to replace | how to refinish | how to insulate | how to lubricate | how to disinfect | how to water | how to transplant | best places to visit in | how to say please in | how to say happy birthday in | food from | famous people from | what is it like to live in | maps of | is it safe to travel to | postcards from | the history of | who invented | inventions by | theories about | myths about | movies starring | songs by | books by | cartoons about | games about | shows about | riddles about | puns about | crafts for | activities for | toys for | hobbies for | schools for | charities for | advice for | speeches about | how to photograph | how to describe | how to write about | how to study | how to memorize | how to translate | how to become more | how to deal with | how to overcome | how to control | how to improve | how to increase | how to reduce | how to handle | how to express | what causes | what helps | symptoms of | benefits of | uses for
+higher::Mix::why are cats so | why is my dog so | can i take my dog | how to make my | how to know if | how do you know when | can you use | can you wear | can you take | how much is a | how much is | how much money | how many days | how many people | how many times | how do i get | how do i make | how does a | how does the | how was | why did the | why is it | why is my hair | why is my skin | why is my baby | why is my back | why is my sink | why is my truck | why are my plants | why are my hands | what is the best | what is the most | what is the difference between | what is the average | what is the name of | what does a | what does it mean when | what does the | what to do when | what to do if | what to do in | what to bring to | what to watch | what to cook | what to drink | where can i | where can i buy | where to eat | where to find | where do birds | when should i | when is the best time to | when do | when to | who is the | who is | who was | who has the most | is there a | is it ok to | is it possible | is it safe to | is it better to | is it going to | is my | is the | can i | can you | can a dog | are there | do i need | do i have to | does my | does the | will my | best way to | how to look | how to feel
+order::Mix::how to make your | how to get your | how to help a | how to give a | how to put on a | how to hold a | how to choose a | how to buy a | how to sell a | how to set up a | how to stop your | how to turn | how to wear a | how to cut | how to clean your | how to calm a | how to care for | how to find a | how to file | how to open a | how to order | how to prepare for | how to quit | how to save | how to send a | how to share | how to sleep | how to speak | how to stay | how to tell a | why can't i | why do cars | why do planes | why do trees | why do stars | why do leaves | why do my ears | why do my knees | why does the moon look | why does it | why does coffee | why does rain | what makes a | what makes you | what happens when you | what happens after | what are the best | what animals | what kind of | what time does | what year did | where did | where do i | which planet | which country | which state | how strong is a | how heavy is a | how wide is a | how long can you
+reals::Mix::can you mail | how to unboil | what time does the moon | are there more | do fish get | can you rent a | how to teach a | is it illegal to feed | is it illegal to own | is it illegal to drive | can you legally | how to talk to a | how to survive in | how to survive being | what if the moon | what if the earth | what if everyone | what if humans | why don't penguins | why don't birds | why don't we | why can't cats | why can't dogs | why can't humans | why can't pigs | can penguins | can elephants | can sharks | can snakes | can ghosts | can vampires | do ghosts | do mermaids | do aliens | do trees | do bugs | do ants | do snails | do ducks | do chickens | is it bad luck to | is it rude to | is it weird that i | can i eat | can i drink | can i sleep with | can i wash | i ate | i swallowed a | i found a | i saw a | i hate my | i think my cat | i think my dog | i think my house | my cat ate | my dog ate | my baby | my teacher | my landlord | my chicken | my hamster | my fish | how to tell if your cat | how to tell if your dog | how to tell if an egg | how many licks | how many ants | how many bananas | how many spiders | how loud is a | how long can a snail | how long can a fish | how to cook a | how to fight a | how to outrun a | how to act | how to disappear | how to live in | why is my poop | why is my belly button | why do my farts | why do onions | why do bananas | why do ducks | why do sloths | why do feet | why is yawning | who invented homework | who invented math | who would win
+`)) {
+  const [game, cat, list] = line.split("::");
+  (POOL[game] = POOL[game] || []).push(...list.split(" | ").map(x => { const [ask, lies] = x.split(" >> "); return { ask, cat, lies: lies ? lies.split("; ") : [] }; }));
+}
+const CATS = [...new Set(POOL.blank.map(q => q.cat))];
+
+// true, false, or null when Google can't be reached
+async function isSearched(ask, guess) {
+  const want = tidy(ask + " " + justAnswer(guess, ask)), list = await suggest(want);
+  return list && list.some(x => (tidy(x) + " ").startsWith(want + " "));
 }
 
 // ---- Characters ----
@@ -3200,7 +3340,7 @@ const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).
     $("troupe").append(f);
   });
   // Real searches that aren't in the game, so nothing on the wall gives an answer away
-  const WALL = ["why is florida not considered the south", "how to talk to anyone", "how to catch a dirtbag", "can you mail something without a return address", "my neighbor totoro", "how to catch a ditto", "when was the first car made", "how to beat the cracker barrel game", "can you own a ferret in california", "is it illegal to collect rainwater", "what is the biggest number in the world", "do penguins have knees"].filter(w => !BOARDS.some(b => w.startsWith(b.ask + " ")) && !REALS.includes(w));
+  const WALL = ["why is florida not considered the south", "can you own a ferret in california", "is it illegal to talk to dolphins", "what time does the moon close", "how to catch a ditto", "can cows walk down stairs", "names for a goose", "when was the first car made", "my neighbor totoro", "how to beat the cracker barrel game", "are there more doors or wheels", "why do people put ducks on jeeps"];
   for (let i = 0; i < 6; i++) { const line = shuffle(WALL).slice(0, 5).join("     ") + "     "; $("wall").append(el("p", "", line + line)); }
 }
 
@@ -3335,7 +3475,7 @@ function confetti(n = 90) {
 }
 
 // ==================== BIG SCREEN ====================
-const H = { game: "blank", code: "", link: null, players: [], phase: "lobby", rounds: 8, secs: 35, pace: 1, round: 0, done: 0, q: null, cards: [], ends: [], deadline: 0, left: 0, paused: false, timer: 0, run: 0 };
+const H = { game: "blank", code: "", link: null, players: [], phase: "lobby", cat: "", next: null, rounds: 8, secs: 35, pace: 1, round: 0, done: 0, q: null, cards: [], ends: [], deadline: 0, left: 0, paused: false, timer: 0, run: 0 };
 const live = () => ["loading", "guess", "pick", "drum", "reveal"].includes(H.phase);
 const mult = () => H.rounds > 1 && H.round >= H.rounds ? 2 : 1;
 
@@ -3359,7 +3499,7 @@ function openRoom(back) {
   H.code = back ? back.code : Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join("");
   if (back) {
     H.players = back.players.map(p => ({ ...p, nope: 0, pick: -1, row: -1, frac: 0, bet: false, guess: null, locked: false, points: 0, on: true, seen: Date.now() }));
-    H.run = back.run + 1; H.rounds = back.rounds; H.pace = back.pace || 1; if (GAMES[back.game]) H.game = back.game; H.done = back.done;
+    H.run = back.run + 1; H.rounds = back.rounds; H.pace = back.pace || 1; H.cat = back.cat || ""; if (GAMES[back.game]) H.game = back.game; H.done = back.done;
     H.round = back.phase === "reveal" ? back.round : back.round - 1;
   }
   H.link = openLink(TOPIC + H.code + "/up", fromPhone);
@@ -3378,7 +3518,7 @@ function enterRoom(back) {
   stayAwake();
   show("intro", false); show("host", true);
   const base = location.origin + location.pathname.replace(/index\.html$/, "");
-  const url = base + "?v=2&room=" + H.code; // v=2 stops phones using an old saved copy
+  const url = base + "?v=3&room=" + H.code; // v=3 stops phones using an old saved copy
   const short = base.replace(/^https?:\/\//, "").replace(/\/$/, "");
   $("hCode").textContent = H.code;
   $("hTicket").querySelector(".cd").textContent = H.code;
@@ -3499,14 +3639,14 @@ const rankOf = (p, f = x => x.score) => 1 + H.players.filter(x => f(x) > f(p)).l
 
 // ---- The five party games ----
 const GAMES = {
-  blank: { name: "Fill the Blank", short: "Guess the most popular ending", rounds: [5, 8, 12], write: 35, min: 1, unit: "Search",
-    rule: "Finish the search. The more popular your answer, the more you score." },
+  blank: { name: "Fill the Blank", short: "One word. Aim for the top of the list", rounds: [5, 8, 12], write: 35, min: 1, unit: "Search",
+    rule: "Finish the search with one word. The higher it ranks, the more you score." },
   top: { name: "Top Result", short: "Which one gets searched most?", rounds: [6, 10, 15], pick: 15, min: 1, unit: "Search",
     rule: "Four real searches. Tap the most popular one, fast." },
   reverse: { name: "Work Backwards", short: "See the endings, name the search", rounds: [5, 8, 12], pick: 27, min: 1, unit: "Search",
     rule: "You get the endings one at a time. Figure out how the search starts." },
   fake: { name: "Fake It", short: "Fool friends with made-up searches", rounds: [3, 5, 8], write: 50, pick: 28, min: 2, unit: "Round",
-    rule: "Invent an ending that sounds real, then find the one people actually search." },
+    rule: "Invent an ending that sounds real, then find the top result on Google." },
   funny: { name: "Worst Search Ever", short: "Funniest ending wins the vote", rounds: [3, 4, 6], write: 55, pick: 28, min: 3, unit: "Round",
     rule: "Finish the search as badly as you can. Everyone votes for a favorite." },
 };
@@ -3527,29 +3667,39 @@ Object.entries(GAMES).forEach(([id, g]) => {
   const o = el("option", "", g.name); o.value = id;
   $("pGame").append(o);
 });
+CATS.forEach(c => $("optCat").append(el("option", "", c)));
 
 function startParty() {
   if (!canStart()) return;
   H.rounds = G().rounds[+$("optLen").value];
   H.pace = +$("optTime").value;
+  H.cat = $("optCat").value;
   H.round = H.done = 0;
   H.players = H.players.filter(p => p.on);
   H.players.forEach(p => { p.score = p.tops = p.hits = p.right = p.fooled = 0; p.flops = []; p.took = []; p.best = null; });
   nextParty();
 }
 
-// Remembered on this computer, so nothing comes back until the whole pile has been played
-function fromPile(pile, list, id, ok = () => true) {
+// Remembered on this computer, so nothing comes back until that game's whole pile has been played
+function fromPile(pile, list) {
   let seen = [];
   try { seen = JSON.parse(store.get("seen." + pile)) || []; } catch {}
-  let left = list.filter(x => !seen.includes(id(x)) && ok(x));
-  if (!left.length) { seen = seen.slice(-Math.floor(list.length / 4)); left = list.filter(x => !seen.includes(id(x)) && ok(x)); }
+  let left = list.filter(x => !seen.includes(x.ask));
+  if (!left.length) { const here = new Set(list.map(x => x.ask)); seen = seen.filter(a => !here.has(a)); left = list; }
   const x = pickOne(left);
-  seen.push(id(x));
+  seen.push(x.ask);
   store.set("seen." + pile, JSON.stringify(seen));
   return x;
 }
-
+// Picks questions until Google has good answers for one
+async function findQuestion(pile, list, build) {
+  for (let tries = 0; tries < 12; tries++) {
+    const known = isDown() && pile !== "funny" ? list.filter(q => savedAnswers.has(q.ask)) : list;
+    const q = fromPile(pile, known.length ? known : list), made = await build(q);
+    if (made) return made;
+  }
+  return null;
+}
 const QUIPS = ["Think like the internet.", "What would your aunt type at 2 a.m.?", "Popular beats clever.", "Someone, somewhere, typed this with one hand.", "No searching. That's the whole game.", "Your search history has prepared you for this.", "Millions of people need answers.", "Wrong answers will be displayed publicly."];
 const LIAR = ["Lie better than last time.", "The truth is usually dumber than you'd think.", "Trust nobody. Especially the quiet one.", "Make it boring. Boring sounds real."];
 const CLOWN = ["Clever is good. Stupid is better.", "Your browser history can't hurt you here.", "Aim for the person who snorts when they laugh.", "Spelling does not count."];
@@ -3569,22 +3719,42 @@ async function beat(ms, run) {
   return run === H.run;
 }
 
-function deal() {
-  H.cards = []; H.ends = [];
-  if (H.game === "blank") H.q = fromPile("blank", BOARDS, b => b.ask);
-  else if (H.game === "top") {
-    H.q = fromPile("top", BOARDS, b => b.ask);
-    const four = shuffle(H.q.rows.map((r, i) => ({ text: r.full, rank: i + 1 }))).slice(0, 4), best = Math.min(...four.map(c => c.rank));
-    H.cards = four.map(c => ({ ...c, right: c.rank === best }));
-  } else if (H.game === "reverse") {
-    H.q = fromPile("reverse", BOARDS, b => b.ask, b => b.rows.length > 5);
-    const mine = new Set(H.q.rows.map(r => tidy(r.key)));
-    const others = shuffle(BOARDS.filter(b => b !== H.q && !b.rows.some(r => mine.has(tidy(r.key))))).slice(0, 3);
-    H.cards = shuffle([H.q, ...others]).map(b => ({ text: b.ask + " …", right: b === H.q }));
-    H.ends = H.q.rows.slice(0, 7).reverse().map(r => r.full);
-  } else if (H.game === "fake") H.q = fromPile("fake", FAKE_IT, f => f.ask);
-  else H.q = { ask: fromPile("funny", STARTS, x => x) };
+const BUILD = {
+  async blank({ ask }) {
+    const list = await wordList(ask);
+    return list && list.words.length >= (list.done ? 5 : 40) ? { ask, list } : null;
+  },
+  async top({ ask }) {
+    const all = await endings(ask);
+    if (!all || all.length < 4) return null;
+    const four = shuffle(all.map((text, i) => ({ text, rank: i + 1 }))).slice(0, 4), best = Math.min(...four.map(c => c.rank));
+    return { ask, cards: four.map(c => ({ ...c, right: c.rank === best })) };
+  },
+  async reverse(q) {
+    const ends = await endings(q.ask);
+    if (!ends || ends.length < 5) return null;
+    // Wrong choices must not share an ending with the right one
+    const mine = new Set(ends.flatMap(e => words(e))), wrong = [];
+    for (const o of shuffle(POOL.reverse.filter(x => x !== q && (!isDown() || savedAnswers.has(x.ask)))).slice(0, 9)) {
+      const theirs = await endings(o.ask);
+      if (theirs && theirs.filter(e => mine.has(words(e)[0])).length < 2) wrong.push(o);
+      if (wrong.length === 3) break;
+    }
+    if (wrong.length < 3) return null;
+    return { ask: q.ask, ends: ends.slice(0, 7).reverse(), cards: shuffle([q, ...wrong]).map(x => ({ text: x.ask + " …", right: x === q })) };
+  },
+  async fake({ ask, lies }) {
+    const truth = await topEnding(ask);
+    return truth && { ask, truth, lies };
+  },
+  async funny({ ask }) { return { ask }; },
+};
+function prepare() {
+  const { game, cat } = H, pool = POOL[game].filter(q => !cat || q.cat === cat);
+  return { game, cat, ready: findQuestion(game, pool, BUILD[game]) };
 }
+// Line up the next question while this one is being played
+function lineUp() { if (!H.next && H.round < H.rounds) H.next = prepare(); }
 
 async function nextParty(redo) {
   redo = redo === true; // skipped: same round, new question
@@ -3593,7 +3763,8 @@ async function nextParty(redo) {
   if (!redo) H.round++;
   H.phase = "loading";
   const run = ++H.run, first = H.round === 1 && !redo;
-  deal();
+  const next = H.next && H.next.game === H.game && H.next.cat === H.cat ? H.next : prepare();
+  H.next = null; H.q = null; H.cards = []; H.ends = [];
   H.players.forEach(p => { p.guess = null; p.pick = p.row = -1; p.locked = p.bet = false; p.real = null; p.points = p.frac = 0; p.note = p.big = p.small = ""; });
   const last = mult() > 1;
   $("hSong").textContent = first ? G().name : last ? "Last one" : G().unit + " " + H.round;
@@ -3602,7 +3773,13 @@ async function nextParty(redo) {
   replay("hSong"); replay("hQuip");
   SFX.whoosh();
   renderHost();
-  if (!await beat(first ? 5200 : 2500, run)) return;
+  const slow = setTimeout(() => { if (run === H.run) $("hQuip").textContent = "Asking Google…"; }, 6500);
+  const [on, q] = await Promise.all([beat(first ? 5200 : 2500, run), next.ready]);
+  clearTimeout(slow);
+  if (!on || run !== H.run) return;
+  if (!q) { toLobby(); $("hUrl").textContent = "Couldn't get any questions. Check the internet, or try another category."; return; }
+  H.q = q; H.cards = q.cards || []; H.ends = q.ends || [];
+  if (q.list) q.growing = growList(q.list, () => run !== H.run || H.phase === "drum"); // the list keeps growing while people type
   if (G().write) startClock("guess", G().write); else startPicking();
 }
 
@@ -3619,9 +3796,10 @@ function startClock(phase, secs) {
   H.secs = Math.round(secs * H.pace);
   H.deadline = Date.now() + H.secs * 1000;
   H.players.forEach(p => { p.locked = false; });
+  lineUp();
   if (phase === "guess") {
     askBar($("hAsk"), H.q.ask); replay("hAsk");
-    $("hHint").textContent = H.game === "blank" ? `Fill in the blank on your phone. The top ${H.q.rows.length} searches score, and #1 is worth ${VALUE[0] * mult()}.`
+    $("hHint").textContent = H.game === "blank" ? `One word. There are hundreds of answers on the list, and #1 is worth ${1000 * mult()}.`
       : H.game === "fake" ? "Make up an ending that people will believe. Type it on your phone." : "Finish this search on your phone. Make it terrible.";
   }
   clearInterval(H.timer);
@@ -3747,7 +3925,7 @@ function addFaces(who, list, chips) {
     const f = faceBox(p, "wow");
     if (list.length > chips) { f.style.animationDelay = k * 60 + "ms"; f.title = p.name; return who.append(f); }
     const c = el("span", "chip" + (p.bet ? " bet" : ""));
-    c.append(f, p.name + (p.bet ? " called #1" : ""));
+    c.append(f, p.name + (p.bet ? " called it" : ""));
     who.append(c);
   });
   if (list.length > 9) who.style.zoom = .7;
@@ -3786,42 +3964,63 @@ function scoreCards() {
   }
 }
 
+// Fill the Blank: ride up the list from the bottom, stopping at everybody's answer
 async function showBoard() {
   H.phase = "drum";
-  const run = H.run, q = H.q, rows = q.rows;
-  const asked = Promise.all(H.players.map(async p => {
-    p.row = p.guess === null ? -1 : findRow(p.guess, q);
-    if (p.guess !== null && p.row < 0) p.real = await isSearched(q.ask, p.guess);
-  }));
+  const run = H.run, q = H.q, m = mult(), box = $("hRows");
   askBar($("hAsk2"), q.ask);
-  $("hRows").replaceChildren(...rows.map((r, i) => rowBar(r, i, VALUE[i] * mult())));
-  $("hSay").textContent = H.players.every(p => p.locked) ? "Everybody's in. Let's see it." : "Time's up. Let's see it.";
+  box.replaceChildren();
+  $("hSay").textContent = H.players.every(p => p.locked) ? "Everybody's in." : "Time's up.";
   drawBoard(false);
   renderHost();
-  if (!await beat(1300, run)) return;
-  // Climb from the bottom of the board to #1
-  for (let i = rows.length - 1; i >= 0; i--) {
-    if (!i) { $("hSay").textContent = "And the most popular search is…"; SFX.roll(1.5); if (!await beat(1600, run)) return; }
-    const got = H.players.filter(p => p.row === i), li = $("hRows").children[i];
-    openBar(li, rows[i]);
-    if (got.length) li.classList.add("hit");
+  await Promise.race([q.growing, wait(1500)]);
+  rank(q.list);
+  const list = q.list.words.slice();
+  await Promise.all(H.players.map(async p => {
+    const at = p.guess === null ? { row: -1, real: null } : await placeWord({ ...q.list, words: list }, p.guess);
+    p.row = at.row; p.real = at.real;
+  }));
+  if (!await beat(600, run)) return;
+  box.append(...list.map((x, i) => {
+    const li = el("li", i ? "open" : "open top");
+    li.append(el("span", "rk", i + 1), el("span", "tx", x.w), el("span", "who"), el("span", "pt", pointsAt(i) * m));
+    return li;
+  }));
+  const tall = box.firstChild.offsetHeight, room = box.parentElement.clientHeight - $("hAsk2").offsetHeight;
+  const most = Math.max(0, list.length * tall - room);
+  const ride = (i, ms) => { box.style.transition = ms ? `transform ${ms}ms cubic-bezier(.45,.05,.25,1)` : "none"; box.style.transform = `translateY(${-Math.max(0, Math.min(most, (i + .5) * tall - room / 2))}px)`; };
+  ride(list.length, 0); void box.offsetWidth;
+  $("hSay").textContent = `${list.length} answers. Here we go.`;
+  if (!await beat(900, run)) return;
+  const stops = [...new Set(H.players.map(p => p.row).filter(r => r >= 0))].sort((a, b) => b - a), quick = stops.length > 7;
+  let from = list.length;
+  for (const r of stops) {
+    const got = H.players.filter(p => p.row === r), li = box.children[r], ms = Math.min(quick ? 800 : 1500, 450 + (from - r) * 9);
+    ride(r, ms); from = r;
+    if (r < 10) SFX.roll(ms / 1000); else SFX.whoosh();
+    if (!await beat(ms, run)) return;
+    li.classList.add("hit");
     addFaces(li.querySelector(".who"), got, 2);
-    SFX.flip(i, rows.length);
-    if (got.length) SFX.ding();
-    if (!await beat(i ? (got.length ? 1150 : 700) : 900, run)) return;
+    $("hSay").textContent = `${got.length > 1 ? got.length + " people" : got[0].name} at #${r + 1}.`;
+    r ? SFX.ding() : SFX.hit(true);
+    if (!await beat(quick ? 700 : 1200, run)) return;
   }
-  await asked;
-  if (run !== H.run) return;
+  if (from) {
+    ride(0, 1300); SFX.roll(1.2);
+    $("hSay").textContent = "And the most popular search is…";
+    if (!await beat(1700, run)) return;
+  }
+  const best = list[0].w;
   for (const p of H.players) {
-    p.points = (p.row < 0 ? (p.real && !p.bet ? REAL : 0) : VALUE[p.row] * (p.bet ? (p.row ? 0 : 2) : 1)) * mult();
+    const top = p.row >= 0 && p.row < 10;
+    p.points = (p.row < 0 ? (p.real && !p.bet ? REAL : 0) : pointsAt(p.row) * (p.bet ? (top ? 2 : 0) : 1)) * m;
     if (p.row === 0) p.tops++;
-    if (p.row >= 0) p.hits++;
-    else if (p.real === false && p.guess !== null) p.flops.push(q.ask + " " + justAnswer(p.guess, q.ask));
-    p.note = p.guess === null ? "No answer" : p.row < 0 && p.real ? `“${p.guess}” gets searched too` : `“${p.guess}”`;
-    const top = `#1 was “${rows[0].key}”. `;
-    if (p.guess === null) { p.big = "No answer"; p.small = top; }
-    else if (p.row >= 0) { p.big = `#${p.row + 1}!`; p.small = p.bet ? (p.row ? `You called #1, but that was “${rows[0].key}”. ` : "You called it! ") : ""; }
-    else { p.big = p.real ? "People search it" : "Not on the board"; p.small = top; }
+    if (top) p.hits++;
+    if (p.row < 0 && p.real === false && p.guess !== null) p.flops.push(q.ask + " " + onlyWord(justAnswer(p.guess, q.ask)));
+    const said = p.guess === null ? "" : `“${p.row >= 0 ? list[p.row].w : p.guess}”`;
+    p.note = p.guess === null ? "No answer" : p.row >= 0 ? `#${p.row + 1} ${said}` : p.real ? `${said} just missed the list` : said;
+    p.big = p.guess === null ? "No answer" : p.row >= 0 ? `#${p.row + 1}` : p.real ? "Just off the list" : "Not on the list";
+    p.small = (p.bet && p.row >= 0 ? (top ? "You called it! " : "That's not the top 10. ") : "") + (p.row ? `#1 was “${best}”. ` : "");
   }
   reveal();
 }
@@ -3832,7 +4031,7 @@ function rowBar(r, i, points) {
   li.append(el("span", "rk", i + 1), tx, el("span", "who"), el("span", "pt", points));
   return li;
 }
-function openBar(li, r) { li.querySelector(".tx").append(r.pre, el("b", "", r.key), r.post); li.classList.add("open"); }
+function openBar(li, word) { li.querySelector(".tx").append(el("b", "", word)); li.classList.add("open"); }
 
 function reveal() {
   const run = H.run;
@@ -3875,16 +4074,16 @@ function remark() {
     if (!good.length) return "Nobody got it. Not one.";
     return good.length === 1 ? `Only ${good[0].name} got it.` : `${good.length} people got it. ${fast.name} was fastest.`;
   }
-  const top = inn.filter(p => p.row === 0), called = top.filter(p => p.bet), burned = inn.filter(p => p.bet && p.row);
+  const top = inn.filter(p => p.row === 0), called = inn.filter(p => p.bet && p.row >= 0 && p.row < 10), burned = inn.filter(p => p.bet && !called.includes(p));
   if (top.length > 2 && top.length === H.players.length) return "Everybody got #1. You people think as one.";
+  if (top.length > 1) return `${top.length} people found #1.`;
+  if (top.length) return `${top[0].name} found #1.${top[0].bet ? " And called it!" : ""}`;
   if (called.length === 1) return `${called[0].name} called it. Double points!`;
   if (called.length > 1) return `${called.length} people called it. Double points!`;
-  if (top.length > 1) return `${top.length} people found #1.`;
-  if (top.length) return `${top[0].name} found #1.`;
-  if (burned.length) return `${pickOne(burned).name} called #1. It was not #1.`;
-  if (inn.every(p => p.row < 0)) return inn.some(p => p.real) ? "Nobody made the board, but people do search that." : "Not one of you made the board. Impressive.";
+  if (burned.length) return `${pickOne(burned).name} called the top 10. It was not the top 10.`;
+  if (inn.every(p => p.row < 0)) return "Not one of you made the list. Impressive.";
   const best = inn.filter(p => p.row >= 0).sort((a, b) => a.row - b.row)[0];
-  return `Nobody got #1. ${best.name} came closest at #${best.row + 1}.`;
+  return `${best.name} got closest to the top at #${best.row + 1}.`;
 }
 
 function finishParty(note) {
@@ -4001,7 +4200,7 @@ function renderHost() {
   }
   if (ph === "guess" || ph === "pick") crowd(ph === "guess" ? "hCrew" : "hCrew2", p => p.locked ? " locked" : "");
   sendStates();
-  store.set("party", JSON.stringify({ at: Date.now(), code: H.code, phase: ph, round: H.round, rounds: H.rounds, pace: H.pace, game: H.game, done: H.done, run: H.run,
+  store.set("party", JSON.stringify({ at: Date.now(), code: H.code, phase: ph, round: H.round, rounds: H.rounds, pace: H.pace, cat: H.cat, game: H.game, done: H.done, run: H.run,
     players: H.players.map(({ token, name, color, face, score, tops, hits, flops, took, right, fooled, best }) => ({ token, name, color, face, score, tops, hits, flops, took, right, fooled, best })) }));
 }
 
@@ -4052,7 +4251,7 @@ function drawEnd() {
   if (H.game === "blank") {
     const mind = most(p => p.tops), wide = most(p => p.hits), odd = most(p => p.flops.length);
     if (mind.tops) award("Reads minds", `${mind.name}, found #1 ${times(mind.tops)}`);
-    else if (wide.hits) award("Human search engine", `${wide.name}, on the board ${times(wide.hits)}`);
+    else if (wide.hits) award("Human search engine", `${wide.name}, in the top 10 ${times(wide.hits)}`);
     if (odd.flops.length) award("Nobody has ever searched", `“${pickOne(odd.flops)}” (${odd.name})`);
   } else if (H.game === "funny") {
     const star = most(p => p.best ? p.best.votes : 0);
@@ -4085,13 +4284,22 @@ function sendStates() { H.players.forEach(sendState); }
 // ==================== SOLO ====================
 const S = { run: 0, id: "", timer: 0 };
 const SOLO = {
-  daily: { name: "Daily Search", rule: "One board a day, six guesses. Share your result.", go: soloDaily },
-  strikes: { name: "Three Strikes", rule: "Clear as much of the board as you can before three misses. Five boards.", go: soloStrikes },
+  daily: { name: "Daily Search", rule: "One search a day, six one-word guesses. Share your result.", go: soloDaily },
+  strikes: { name: "Three Strikes", rule: "Find the top ten words before three misses. Five boards.", go: soloStrikes },
   higher: { name: "Higher or Lower", rule: "Which gets searched more? One mistake ends your streak.", go: soloHigher },
   order: { name: "Put It in Order", rule: "Rank five searches from most to least popular.", go: soloOrder },
   real: { name: "Real or Fake", rule: "Do people actually search this? 60 seconds.", go: soloReal },
 };
 const bestOf = id => +store.get("best." + id) || 0;
+// Waits for a question; shows a message if Google is slow or nothing can be found
+async function getting(run, promise) {
+  const t = setTimeout(() => { if (still(run)) body(el("p", "msg", "Asking Google…")); }, 250), q = await promise;
+  clearTimeout(t);
+  if (!still(run)) return null;
+  if (!q) body(el("p", "msg", "Couldn't get a question. Check the internet and try again."), btn("Try again", "", () => soloStart(S.id)));
+  return q;
+}
+const ask5 = pile => findQuestion("solo." + pile, POOL[pile], async ({ ask }) => { const e = await endings(ask); return e && e.length >= 5 ? { ask, ends: e } : null; });
 const today = () => { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 25)) / 864e5); };
 const body = (...kids) => $("sBody").replaceChildren(...kids);
 const btn = (text, cls, click) => { const b = el("button", cls, text); b.type = "button"; b.onclick = click; return b; };
@@ -4143,55 +4351,63 @@ drawMute();
 
 const bar = (ask, fill) => { const d = el("div", "search"); askBar(d, ask, fill); return d; };
 // A covered board with a box to type into
-function typeBoard(b, onGuess) {
+function typeBoard(b, onGuess) { // b.rows: { key, full }
   const drop = el("div", "drop"), ol = el("ol", "rows"), form = el("form", "type"), input = el("input"), msg = el("p", "msg");
-  ol.append(...b.rows.map((r, i) => rowBar(r, i, VALUE[i])));
+  ol.append(...b.rows.map((r, i) => rowBar(r, i, pointsAt(i))));
   drop.append(bar(b.ask), ol);
-  Object.assign(input, { type: "text", maxLength: 32, autocomplete: "off", placeholder: "Your answer", spellcheck: false, enterKeyHint: "go" });
+  Object.assign(input, { type: "text", maxLength: 32, autocomplete: "off", placeholder: "One word", spellcheck: false, enterKeyHint: "go" });
   input.setAttribute("autocapitalize", "none"); input.setAttribute("autocorrect", "off"); input.setAttribute("aria-label", "Your answer");
   msg.setAttribute("role", "status");
   form.append(input, el("button", "", "Guess"));
   const T = { drop, form, msg, input, open: new Set(),
     say(t) { msg.textContent = t; },
-    show(i, hit) { if (T.open.has(i)) return; T.open.add(i); openBar(ol.children[i], b.rows[i]); if (hit) ol.children[i].classList.add("hit"); },
+    show(i, hit) { if (T.open.has(i)) return; T.open.add(i); openBar(ol.children[i], b.rows[i].key); if (hit) ol.children[i].classList.add("hit"); },
     end() { form.remove(); b.rows.forEach((_, i) => T.show(i, false)); } };
   form.onsubmit = e => {
     e.preventDefault();
     const text = input.value.trim();
     if (!tidy(text)) return;
     input.value = ""; input.focus();
-    onGuess(text, findRow(text, b));
+    onGuess(text);
   };
   return T;
 }
 
-function soloStrikes(run) {
+const wordRows = L => L.words.slice(0, 10).map(x => ({ key: x.w, full: x.w }));
+async function soloStrikes(run) {
   let n = 0;
-  const next = () => {
+  const get = () => findQuestion("solo.strikes", POOL.strikes, async ({ ask }) => { const L = await wordList(ask); return L && L.words.length >= (L.done ? 5 : 10) ? L : null; });
+  let coming = get();
+  const next = async () => {
     if (n === 5) return soloOver("Five boards down");
+    const L = await getting(run, coming);
+    if (!L) return;
     n++;
-    const b = fromPile("solo.strikes", BOARDS, x => x.ask), tried = new Set();
+    if (n < 5) coming = get();
+    const b = { ask: L.ask, rows: wordRows(L) }, tried = new Set();
     let strikes = 0;
     const info = el("p", "row"), marks = el("span", "strikes");
     const draw = () => { marks.replaceChildren(...[0, 1, 2].map(i => el("i", i < strikes ? "on" : "", "×"))); };
-    const T = typeBoard(b, async (text, i) => {
+    const T = typeBoard(b, async text => {
+      const k = wordKey(onlyWord(justAnswer(text, b.ask)));
+      if (tried.has(k)) return T.say(`You already tried “${text}”.`);
+      tried.add(k);
+      T.say(`Checking “${text}”…`);
+      const at = await placeWord(L, text);
+      if (!still(run) || !T.form.isConnected) return;
+      const i = at.row;
       if (T.open.has(i)) return T.say(`You already have “${b.rows[i].key}”.`);
-      if (i >= 0) {
-        T.show(i, true); setScore(S.score + VALUE[i]);
-        T.say(i ? `#${i + 1}! +${VALUE[i]}` : "That's #1! +1000");
+      if (i >= 0 && i < b.rows.length) {
+        T.show(i, true); setScore(S.score + pointsAt(i));
+        T.say(`#${i + 1}! +${pointsAt(i)}`);
         i ? SFX.good() : SFX.hit(true);
         if (T.open.size === b.rows.length) { setScore(S.score + 1000); T.say("Board cleared! +1000 bonus"); confetti(60); finish(); }
         return;
       }
-      const k = words(justAnswer(text, b.ask)).join("");
-      if (tried.has(k)) return T.say(`You already tried “${text}”.`);
-      tried.add(k);
-      T.say(`Checking “${text}”…`);
-      const real = await isSearched(b.ask, text);
-      if (!still(run) || !T.form.isConnected) return;
-      if (real) { SFX.tap(); return T.say(`People do search “${text}”, but it isn't up here. No strike.`); }
+      if (i >= 0) { setScore(S.score + 50); SFX.tap(); return T.say(`“${text}” is #${i + 1}, so not the top ten. +50 and no strike.`); }
+      if (at.real) { SFX.tap(); return T.say(`People do search “${text}”, but it isn't up here. No strike.`); }
       strikes++; draw(); SFX.bad();
-      T.say(`“${text}” isn't on the board.`);
+      T.say(`“${text}” isn't on the list.`);
       if (strikes === 3) finish();
     });
     const finish = () => { T.end(); const go = btn(n === 5 ? "See your score" : "Next board", "", next); T.msg.after(go); go.focus({ preventScroll: true }); };
@@ -4204,51 +4420,80 @@ function soloStrikes(run) {
 
 function dailyState() {
   let d = null;
-  try { d = JSON.parse(store.get("daily")); } catch {}
-  const day = today();
-  if (!d || d.day !== day) d = { day, guesses: [], streak: d && d.over && d.day === day - 1 ? d.streak : 0 };
+  try { d = JSON.parse(store.get("daily3")); } catch {}
+  const day = today(), streak = d ? (d.day === day ? d.streak : d.over && d.day === day - 1 ? d.streak : 0) : 0;
+  if (!d || d.day !== day) d = { day, guesses: [], score: 0, over: false };
+  return { ...d, streak };
+}
+async function dailyList(day) {
   // The same shuffled order for everybody
   let seed = 90210;
   const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
-  const list = BOARDS.map(b => [rnd(), b]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  const b = list[((day % list.length) + list.length) % list.length];
-  const hits = d.guesses.map(g => findRow(g, b));
-  return { ...d, b, hits, score: hits.reduce((s, i) => s + (VALUE[i] || 0), 0), over: d.guesses.length >= 6 };
+  const all = POOL.daily.map(q => [rnd(), q]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  for (let i = 0; i < 6; i++) {
+    const L = await wordList(all[(((day + i * 31) % all.length) + all.length) % all.length].ask);
+    if (L && L.words.length >= 40) { const t = Date.now(); return growList(L, () => Date.now() - t > 6000); }
+  }
+  return null;
 }
-function soloDaily(run) {
-  const d = dailyState(), b = d.b, info = el("p", "row"), marks = el("span", "marks");
-  const icon = i => i === 0 ? "🟨" : i > 0 ? "🟩" : "⬛";
-  const draw = () => { marks.textContent = d.hits.map(icon).join("") + "⬜".repeat(6 - d.hits.length); setScore(d.score); };
-  const T = typeBoard(b, (text, i) => {
-    if (i >= 0 && T.open.has(i)) return T.say(`You already have “${b.rows[i].key}”.`);
-    if (d.guesses.some(g => tidy(g) === tidy(text))) return T.say(`You already tried “${text}”.`);
-    d.guesses.push(text); d.hits.push(i); d.score += VALUE[i] || 0;
-    if (i >= 0) { T.show(i, true); i ? SFX.good() : SFX.hit(true); T.say(`#${i + 1}! +${VALUE[i]}`); } else { SFX.bad(); T.say(`“${text}” isn't on the board.`); }
-    const over = d.guesses.length === 6;
-    if (over) d.streak++;
-    store.set("daily", JSON.stringify({ day: d.day, guesses: d.guesses, streak: d.streak, over }));
-    draw();
-    if (over) { if (d.score > bestOf("daily")) store.set("best.daily", d.score); if (d.score >= 2000) confetti(90); finish(); }
+async function soloDaily(run) {
+  const d = dailyState();
+  if (!d.words) {
+    const L = await getting(run, dailyList(d.day));
+    if (!L) return;
+    d.ask = L.ask; d.words = pack(L.words);
+  }
+  const L = { ask: d.ask, words: unpack(d.words) };
+  const save = () => store.set("daily3", JSON.stringify({ day: d.day, ask: d.ask, words: d.words, guesses: d.guesses, score: d.score, over: d.over, streak: d.streak }));
+  save();
+  const info = el("p", "row"), marks = el("span", "marks"), drop = el("div", "drop"), ol = el("ol", "rows");
+  const icon = i => i < 0 ? "⬛" : i < 10 ? "🟨" : i < 100 ? "🟩" : "🟦";
+  const line = (i, w, mine) => { const li = el("li", mine ? "open hit" : "open"); li.append(el("span", "rk", i < 0 ? "–" : i + 1), el("span", "tx", w), el("span", "pt", i < 0 ? 0 : pointsAt(i))); return li; };
+  const draw = () => {
+    marks.textContent = d.guesses.map(g => icon(g.i)).join("") + "⬜".repeat(6 - d.guesses.length); setScore(d.score);
+    const mine = [...d.guesses].sort((a, b) => (a.i < 0 ? 999 : a.i) - (b.i < 0 ? 999 : b.i));
+    if (!d.over) return ol.replaceChildren(...mine.map(g => line(g.i, g.w, g.i >= 0)));
+    const got = new Set(mine.map(g => g.i));
+    ol.replaceChildren(...L.words.slice(0, 10).map((x, i) => line(i, x.w, got.has(i))), ...mine.filter(g => g.i < 0 || g.i > 9).map(g => line(g.i, g.w, g.i >= 0)));
+  };
+  const T = typeBoard({ ask: d.ask, rows: [] }, async text => {
+    const w = onlyWord(justAnswer(text, d.ask));
+    if (!w || T.busy) return;
+    if (d.guesses.some(g => wordKey(g.w) === wordKey(w))) return T.say(`You already tried “${w}”.`);
+    T.busy = true;
+    const { row: i } = await placeWord(L, text);
+    T.busy = false;
+    if (!still(run)) return;
+    if (i >= 0 && d.guesses.some(g => g.i === i)) return T.say(`You already have “${L.words[i].w}”.`);
+    d.guesses.push({ w: i >= 0 ? L.words[i].w : w, i }); if (i >= 0) d.score += pointsAt(i);
+    if (i >= 0) { i < 10 ? SFX.hit(true) : SFX.good(); T.say(`“${L.words[i].w}” is #${i + 1}. +${pointsAt(i)}`); } else { SFX.bad(); T.say(`“${w}” isn't on the list.`); }
+    if (d.guesses.length === 6) { d.over = true; d.streak++; if (d.score > bestOf("daily")) store.set("best.daily", d.score); if (d.score >= 3000) confetti(90); }
+    save(); draw();
+    if (d.over) finish();
   });
   const finish = () => {
-    T.end();
+    T.form.remove();
     T.say(`${d.score} points today. ${plural(d.streak, "day")} in a row. A new search arrives at midnight.`);
     const share = btn("Share your result", "", async () => {
-      const text = `Search Party #${d.day}\n${d.hits.map(icon).join("")} ${d.score}\n${location.origin + location.pathname}`;
+      const text = `Search Party #${d.day}\n${d.guesses.map(g => icon(g.i)).join("")} ${d.score}\n${location.origin + location.pathname}`;
       try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); share.textContent = "Copied"; } }
       catch (e) { if (e.name !== "AbortError") share.textContent = "Couldn't copy it"; }
     });
     T.msg.after(share);
   };
-  info.append(`Search #${d.day}`, marks); draw();
-  body(info, T.form, T.msg, T.drop);
-  d.hits.forEach(i => { if (i >= 0) T.show(i, true); });
-  if (d.over) finish(); else { T.say("Six guesses. Aim for #1."); T.input.focus(); }
+  info.append(`Search #${d.day}`, marks);
+  drop.append(bar(d.ask), ol); draw();
+  body(info, T.form, T.msg, drop);
+  if (d.over) finish(); else { T.say(`${L.words.length} answers on the list. Get as high as you can.`); T.input.focus(); }
 }
 
-function soloHigher(run) {
-  const next = () => {
-    const b = pickOne(BOARDS), pair = shuffle(b.rows.map((r, i) => ({ r, i }))).slice(0, 2), best = Math.min(pair[0].i, pair[1].i);
+async function soloHigher(run) {
+  let coming = ask5("higher");
+  const next = async () => {
+    const q = await getting(run, coming);
+    if (!q) return;
+    coming = ask5("higher");
+    const b = q, pair = shuffle(q.ends.map((full, i) => ({ r: { full }, i }))).slice(0, 2), best = Math.min(pair[0].i, pair[1].i);
     const duel = el("div", "duel"), msg = el("p", "msg", "Which one gets searched more?");
     pair.forEach(x => {
       const c = btn("", "pickme", async () => {
@@ -4268,12 +4513,15 @@ function soloHigher(run) {
   next();
 }
 
-function soloOrder(run) {
-  let n = 0;
-  const next = () => {
+async function soloOrder(run) {
+  let n = 0, coming = ask5("order");
+  const next = async () => {
     if (n === 5) return soloOver("All sorted");
+    const b = await getting(run, coming);
+    if (!b) return;
     n++;
-    const b = fromPile("solo.order", BOARDS, x => x.ask), five = shuffle(b.rows.map((r, i) => ({ r, i }))).slice(0, 5), truth = [...five].sort((x, y) => x.i - y.i), picked = [];
+    if (n < 5) coming = ask5("order");
+    const five = shuffle(b.ends.map((full, i) => ({ r: { full }, i }))).slice(0, 5), truth = [...five].sort((x, y) => x.i - y.i), picked = [];
     const list = el("div", "sort"), msg = el("p", "msg", "Tap them in order, most popular first."), go = btn("Check it", "", check);
     const draw = () => { [...list.children].forEach((c, k) => { const at = picked.indexOf(five[k]); c.firstChild.textContent = at < 0 ? "" : at + 1; c.classList.toggle("on", at >= 0); }); go.disabled = picked.length < five.length; };
     five.forEach(x => {
@@ -4297,10 +4545,36 @@ function soloOrder(run) {
   next();
 }
 
-function soloReal(run) {
-  const pile = shuffle([...REALS.map(t => [t, true]), ...shuffle(NOPES).map(t => [t, false])]), clock = el("div", "bar"), fill = el("div"), q = el("div", "search"), msg = el("p", "msg", "Would Google suggest this?"), duo = el("div", "duel");
-  let end = Date.now() + 60000, streak = 0, cur = null, asked = 0, right = 0, busy = false;
-  const next = () => { cur = pile.pop(); if (!cur) return over(); q.innerHTML = MAG; q.append(el("span", "", cur[0])); replayEl(q); busy = false; };
+async function soloReal(run) {
+  const reals = shuffle(POOL.reals), fakes = shuffle(NOPES.slice(0, isDown() ? CHECKED : NOPES.length)), known = shuffle(BOARDS.map(b => b.ask + " " + b.rows[0].full));
+  // A real one is Google's suggestion right now. A fake only counts if Google still has nothing like it.
+  const find = async () => {
+    for (let tries = 0; tries < 15; tries++) {
+      if (Math.random() < .5) {
+        const q = reals.pop();
+        if (!q || isDown()) { const k = known.pop(); return k ? [k, true] : null; }
+        const e = await endings(q.ask), good = (e || []).filter(x => x.length < 34);
+        if (good.length) return [q.ask + " " + pickOne(good.slice(0, 5)), true];
+      } else {
+        const f = fakes.pop();
+        if (!f) return null;
+        const list = await suggest(f);
+        if (list ? !list.some(x => x.startsWith(f)) : NOPES.indexOf(f) < CHECKED) return [f, false];
+      }
+    }
+    return null;
+  };
+  const ahead = [find(), find(), find(), find()];
+  const clock = el("div", "bar"), fill = el("div"), q = el("div", "search"), msg = el("p", "msg", "Would Google suggest this?"), duo = el("div", "duel");
+  let end = 0, streak = 0, cur = null, asked = 0, right = 0, busy = true;
+  const next = async () => {
+    busy = true; ahead.push(find());
+    const t = Date.now(); cur = await ahead.shift();
+    if (!still(run)) return;
+    end += Math.max(0, Date.now() - t - 100); // waiting on Google doesn't use up your time
+    if (!cur) return over();
+    q.innerHTML = MAG; q.append(el("span", "", cur[0])); replayEl(q); busy = false;
+  };
   const over = () => soloOver("Time's up", el("p", "", `You got ${right} of ${asked} right.`));
   const answer = async yes => {
     if (busy || !cur || !still(run)) return;
@@ -4314,6 +4588,9 @@ function soloReal(run) {
     if (still(run)) next();
   };
   duo.append(btn("Real", "pickme", () => answer(true)), btn("Fake", "pickme", () => answer(false)));
+  const start = await getting(run, ahead[0]);
+  if (!start) return;
+  end = Date.now() + 60000;
   clock.append(fill);
   body(clock, q, duo, msg);
   S.timer = setInterval(() => { const left = end - Date.now(); fill.style.width = Math.max(0, left / 600) + "%"; clock.classList.toggle("low", left < 10000); SFX.rush = left < 10000; if (left <= 0) over(); }, 100);
@@ -4375,7 +4652,7 @@ function connect() {
     if (!P.joined) {
       P.joined = true;
       store.set("room", P.code);
-      try { history.replaceState(null, "", "?v=2&room=" + P.code); } catch {}
+      try { history.replaceState(null, "", "?v=3&room=" + P.code); } catch {}
     }
     P.state = m;
     P.until = Date.now() + m.left;
@@ -4414,7 +4691,8 @@ const draft = () => {
   draftTimer = setTimeout(() => { if (!P.lock) send({ t: "draft", text: $("pText").value, bet: P.bet, round, run }); }, 200);
 };
 const setBet = on => { P.bet = on; $("pBet").setAttribute("aria-pressed", on); };
-$("pText").oninput = () => { $("pLock").disabled = !tidy($("pText").value); draft(); };
+$("pText").oninput = () => {
+  if (P.state.game === "blank" && /\s/.test($("pText").value)) { $("pText").value = $("pText").value.trim().replace(/\s+/g, ""); P.spaced = true; $("pOops").textContent = "One word only."; } $("pLock").disabled = !tidy($("pText").value); draft(); };
 $("pBet").onclick = () => { setBet(!P.bet); draft(); };
 $("pGuess").onsubmit = e => {
   e.preventDefault();
@@ -4509,8 +4787,8 @@ function renderPhone() {
       $("pText").focus();
     }
     show("pBet", s.game === "blank");
-    $("pText").placeholder = s.game === "fake" ? "Your fake ending" : s.game === "funny" ? "Your terrible ending" : "Your answer";
-    $("pOops").textContent = P.oops ? "That's the real one! Make something up." : s.game === "fake" ? "Fool the others." : s.game === "funny" ? "Get the most votes." : "";
+    $("pText").placeholder = s.game === "fake" ? "Your fake ending" : s.game === "funny" ? "Your terrible ending" : "One word";
+    $("pOops").textContent = P.oops ? "That's the real one! Make something up." : s.game === "fake" ? "Fool the others." : s.game === "funny" ? "Get the most votes." : P.spaced ? "One word only." : "";
     $("pLock").disabled = !tidy($("pText").value);
   } else P.oops = false;
   if (choosing) {
@@ -4578,6 +4856,7 @@ if (roomParam) {
   openJoin(roomParam);
   if (store.get("room") === roomParam && store.get("name")) $("joinForm").requestSubmit(); // refreshed mid-game
 }
+showLive();
 </script>
 </body>
 </html>
