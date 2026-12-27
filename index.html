@@ -2854,6 +2854,23 @@ why is my refrigerator >> {leaking} water^leak^water | not {cooling}^cold | maki
 names for a >> black and white {cat} | {black cat} | black and white {dog}^puppy | {group} of 4^group chat^team | {girl}^baby girl^daughter | {boy}^baby boy^son | {goose}
 how to talk to >> {nora} ai | {emma} ai | a {girl}^girls^women | a real person at the {irs} | {text} on iphone | someone at {amazon} | {anyone}^people | {siri} on iphone
 can you swim >> in the great {salt lake} | in {crater lake} | with an {apple watch}^watch | in the {dead sea} | after getting your {ears pierced} | on your {period} | in the {salton sea} | with an {ear infection}
+do cats know >> {when} you are sick
+how to befriend a >> {crow}
+can you put a >> {crock pot} in the oven
+why does milk >> {help} with spice
+what does moose >> {meat} taste like
+can you marry >> {more} than one person in the us
+how to ignore >> {all} errors in excel
+how to hide a >> {column} in excel
+can a toilet >> {flush} when the power is out
+can a robot >> {write} a symphony
+is shrek a >> {christmas} movie
+can batman >> {fly}
+why is ohio >> {called} the buckeye state
+who owns >> {netflix}
+how to pretend to >> {be} sick
+is it weird to >> {go} to a bar alone
+what happens if you swallow >> {gum}
 `.trim().split("\n").map(line => {
   const [ask, list] = line.split(" >> ");
   return { ask, rows: list.split(" | ").map(r => {
@@ -3092,7 +3109,7 @@ function fetchSuggestions(q, client) {
 async function suggest(q) {
   const old = Google.memory.get(q);
   if (old && Date.now() - old.at < FRESH) return old.list;
-  if (isDown()) return null;
+  if (isDown()) return oldAnswer(q);
   if (Google.busy >= 6) await new Promise(go => Google.line.push(go));
   Google.busy++;
   let list;
@@ -3103,15 +3120,27 @@ async function suggest(q) {
       if (list) Google.client = "firefox";
     }
   } finally { Google.busy--; const go = Google.line.shift(); if (go) go(); }
-  if (!list) { if (++Google.fails >= 4) { Google.downUntil = Date.now() + 90000; Google.fails = 0; } showLive(); return null; }
+  if (!list) { if (++Google.fails >= 4) { Google.downUntil = Date.now() + 40000; Google.fails = 0; } showLive(); return oldAnswer(q); }
   Google.fails = 0; Google.worked = true;
   list = list.map(x => x.toLowerCase().trim());
   Google.memory.set(q, { at: Date.now(), list });
+  if (q.endsWith(" ")) keepAnswer(q, list);
   showLive();
   return list;
 }
+// The last answers seen for each question stay on this computer, for when Google can't be reached
+let kept = {}, keepTimer = 0;
+try { kept = JSON.parse(store.get("answers")) || {}; } catch {}
+const oldAnswer = q => kept[q] || null;
+const hasAnswers = ask => savedAnswers.has(ask) || (kept[ask + " "] || []).length > 4;
+function keepAnswer(q, list) {
+  delete kept[q]; kept[q] = list;
+  const all = Object.keys(kept);
+  if (all.length > 700) delete kept[all[0]];
+  clearTimeout(keepTimer); keepTimer = setTimeout(() => store.set("answers", JSON.stringify(kept)), 1500);
+}
 function showLive() {
-  document.querySelectorAll(".live").forEach(e => { e.textContent = isDown() ? "Google can't be reached, so these are saved answers from December 2026." : "Answers are looked up live from Google's US search suggestions."; });
+  document.querySelectorAll(".live").forEach(e => { e.textContent = isDown() ? "Google can't be reached right now, so these are saved answers." : "Answers are looked up live from Google's US search suggestions."; });
 }
 
 // Party games shouldn't throw up anything grim or graphic
@@ -3172,7 +3201,7 @@ function rank(L) {
 }
 async function wordList(ask) {
   const L = newList(ask);
-  try { const old = JSON.parse(store.get("list." + ask)); if (old && Date.now() - old.at < FRESH) { L.words = unpack(old.words); L.done = true; return L; } } catch {}
+  try { const old = JSON.parse(store.get("list." + ask)); if (old && (Date.now() - old.at < FRESH || isDown())) { L.words = unpack(old.words); L.done = true; return L; } } catch {}
   const first = await suggest(ask + " ");
   if (!first) {
     const b = savedAnswers.get(ask);
@@ -3186,22 +3215,23 @@ async function wordList(ask) {
     const list = await suggest(ask + " " + c);
     if (list) { takeIn(L, list, 1); if (list.length >= 9) L.full.push(c); }
   }));
+  if (isDown()) L.done = true; // work with what we have
   return rank(L);
 }
 // Keeps going until there are 500, the letters run out, or stop() says so
 async function growList(L, stop = () => false) {
   if (L.done) return L;
-  const pairs = [..."aeiourhltnpcmsuwy"].flatMap(b => L.full.sort().map(a => a + b)).filter((p, i, all) => all.indexOf(p) === i).slice(0, 170);
+  const pairs = [..."aeiourhltnpcmsuwy"].flatMap(b => L.full.sort().map(a => a + b)).filter((p, i, all) => all.indexOf(p) === i).slice(0, 120);
   const worker = async () => {
     while (pairs.length && L.found.size < 500 && !stop() && !isDown()) {
       const list = await suggest(L.ask + " " + pairs.shift());
       if (list) takeIn(L, list, 2);
     }
   };
-  await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  await Promise.all([worker(), worker(), worker()]); // gently, so Google doesn't cut us off
   rank(L);
   if (L.found.size >= 500 || !pairs.length) L.done = true;
-  if (L.done) keepList(L);
+  if (L.found.size >= 300 || (L.done && !isDown())) keepList(L);
   return L;
 }
 const pack = list => list.map(x => [x.w, ...(x.both || [])].join("/")).join(" ");
@@ -3252,14 +3282,14 @@ top::Tech and games::why is my phone | why is my wifi | why is my computer | is 
 top::Movies and music::who is the richest | is harry potter | is star wars | what happened to | who won the | how old is | who sings | how did batman | is shrek | why did spongebob | where was | how many movies | is spongebob | how long is the movie
 top::World::what is the biggest | how deep is the | why is the sky | why is nebraska | who invented the | why is the ocean | why is florida | why is canada | what is the smallest | how old is the | how cold is | why is texas | what is the longest | is antarctica
 top::Everyday life::what to wear to a | am i too old to | why do my feet | why does my stomach | why do i always | how to get better at | is it bad to | why is my eye | how do i know if | why is monday | is it normal to | should i | how long does it take to | why do we
-reverse::Animals::how to train a | names for a | how long are | how to pet a | what do owls | how big is a | why do wolves | how fast can a | how to catch a | how to take care of a | are spiders | where do | dog breeds that | how to feed a
-reverse::Food::how to carve a | how to eat a | best pizza in | how to make coffee | what does | how to melt | what is the healthiest | how to thicken | how do you make | easy dinner | side dishes for | how to crack an | what wine goes with
-reverse::People::i lost my | how to write a | how to apologize to | baby names that | how to get over a | what to get my | how to flirt with | how to be a good | what to say to a | wedding | first date | best man | how to get a girl | how to meet
-reverse::Home and yard::how to wrap a | how to start a | how to decorate a | how to jump start a | how to change a | how to stop a | how to mow a | what color should i paint my | how to iron a | how to patch a | how to load a | how much does it cost to build a | how to plunge a | how to keep
-reverse::Tech and games::how to make a minecraft | how to mute | how to charge | how to zoom | how to unlock | best phone for | how to edit | how to record | best game | how to restart | how to breed | how to find diamonds in | how to throw | how to sign out of
-reverse::Movies and music::who played | how to dance | how to sing | how to play guitar | what is the most watched | best movie | who wrote | how does the movie | when does season | how to read | lyrics to | how to whistle | best album | where to watch
-reverse::World::what is the hardest | what is the fastest | world's largest | what is the capital of | how many people live in | when is | who was the first | when did | what language do they speak in | how hot is | how many states | what time is it in | where was the
-reverse::Everyday life::how to do a | how to win | can you swim | can you bring a | how to survive a | how to get rich | how to fall asleep | how to say no to | what day is | how to shave | how to pack a | how to make money | what should i | how to wake up
+reverse::Animals::how to train a | names for a | how long are | how to pet a | what do owls | how big is a | why do wolves | how fast can a | how to catch a | how to take care of a | are spiders | where do | dog breeds that | how to feed a | how to hold a snake without | what do foxes | why do elephants | how do spiders | what do turtles | how many hearts does | why do rabbits | how to approach a | what sound does | where do penguins | how do whales | how to tell the age of a
+reverse::Food::how to carve a | how to eat a | best pizza in | how to make coffee | what does | how to melt | what is the healthiest | how to thicken | how do you make | easy dinner | side dishes for | how to crack an | what wine goes with | how to order a | what is the best way to eat | how to reheat | how to poach | how to toast | how to whip | what kind of cheese | how to soften | how to brew | what sauce goes with | how to roll a | what to put on a
+reverse::People::i lost my | how to write a | how to apologize to | baby names that | how to get over a | what to get my | how to flirt with | how to be a good | what to say to a | wedding | first date | best man | how to get a girl | how to meet | how to make friends | how to make him | how to make her | how to write a letter to | what to write in a | how to propose | what to buy for | how to tell your | how to forgive | how to raise a | how to deal with a | how to plan a
+reverse::Home and yard::how to wrap a | how to start a | how to decorate a | how to jump start a | how to change a | how to stop a | how to mow a | what color should i paint my | how to iron a | how to patch a | how to load a | how much does it cost to build a | how to plunge a | how to keep | how to hook up a | how to bleed | how to tile a | how to caulk a | how to drain a | how to level a | how to light a | how to plant | how to trim | how to frame a | how to tow a | how to move a washer
+reverse::Tech and games::how to make a minecraft | how to mute | how to charge | how to zoom | how to unlock | best phone for | how to edit | how to record | best game | how to restart | how to breed | how to find diamonds in | how to throw | how to sign out of | how to craft a | how to tame a | how to print | how to scan a | how to update | how to pair | how to screen record | how to cast | how to pin a | how to spawn a | how to hide apps | how to get free
+reverse::Movies and music::who played | how to dance | how to sing | how to play guitar | what is the most watched | best movie | who wrote | how does the movie | when does season | how to read | lyrics to | how to whistle | best album | where to watch | who killed | who is the voice of | how to play piano | songs to play at a | how many seasons of | what is the name of the song | who directed | who wins | when did the movie | how to dj | how to write a song | how does game of thrones
+reverse::World::what is the hardest | what is the fastest | world's largest | what is the capital of | how many people live in | when is | who was the first | when did | what language do they speak in | how hot is | how many states | what time is it in | where was the | what ocean is | what continent is | how far away is | how old was | what is the tallest | what is the deepest | why did the titanic | who built | what is the oldest | how did the dinosaurs | what is the coldest | how do i get to
+reverse::Everyday life::how to do a | how to win | can you swim | can you bring a | how to survive a | how to get rich | how to fall asleep | how to say no to | what day is | how to shave | how to pack a | how to make money | what should i | how to wake up | how to cut your | how to get over | how to look like a | how to smell | how to walk in | how to remember | how to be on time | how to talk like a | how to sleep with a | how to stop being | how to get out of a | how to make time
 fake::Animals::is a zebra >> white with black stripes on purpose; just a loud horse | can cows >> be ticklish; get sunburned | do cats know >> they are cats; my work schedule | can you keep a >> raccoon as a pet; moose in ohio | why do goats >> scream like my aunt; stand on cars | do dogs know >> when it's friday; they are short | how to tell if a snake >> likes you; is just a stick | can parrots >> hold a grudge; order pizza | why are pigeons >> not in charge; always walking | do worms >> have birthdays; yawn | how to befriend a >> crow with snacks; possum | why do owls >> look disappointed; hate mornings | what do bears >> do on their day off; think of tents
 fake::Food::is a hot dog a >> breakfast food; salad in canada | can you put a >> pizza in the dryer; whole egg in coffee | is it safe to eat >> snow from the roof; a candle a little bit | why does milk >> make me angry; taste better at grandma's | how to eat >> soup in the car; a pineapple with dignity | what does moose >> meat pair with; taste like to a moose | why is cheese >> so expensive now; yellow on purpose | can you drink >> pickle juice every day; from a fish tank once | who invented pizza >> rolls and is he okay; with pineapple | why does toast >> land butter side down; make me sad | is ketchup >> a smoothie; a vegetable in school | how much cheese is >> too much cheese; in one cow | can you get sick from >> eating only fries; old honey
 fake::People::how to tell your boss >> you are allergic to mondays; he has spinach in his teeth | why does my dad >> stand in the garage; whistle at the thermostat | how to politely >> leave a baby shower; ask for your ladder back | my husband thinks >> he can beat a goose; he is a chef now | how to convince your parents >> to buy a goat; that you are asleep | why are grandpas >> always cold; so good at naps | can you marry >> a bridge; your roommate for taxes | how to break up with >> a gym; your barber | why do dads >> sneeze so loud; love the thermostat | how to ignore >> a phone call politely; your own birthday | why does everyone >> hate my truck; own the same chair | how to get your kid to >> stop meowing; like soup | why do grandmas >> keep candy in every room; hide money in books
@@ -3691,15 +3721,28 @@ function fromPile(pile, list) {
   store.set("seen." + pile, JSON.stringify(seen));
   return x;
 }
+// Work Backwards: every start that has been on screen, right or wrong, oldest first
+let starts = [];
+try { starts = JSON.parse(store.get("starts")) || []; } catch {}
+function useStart(ask) { starts = starts.filter(a => a !== ask); starts.push(ask); store.set("starts", JSON.stringify(starts)); }
+const oldestFirst = list => shuffle(list).sort((a, b) => starts.indexOf(a.ask) - starts.indexOf(b.ask)); // never shown is -1
 // Picks questions until Google has good answers for one
 async function findQuestion(pile, list, build) {
+  const whole = POOL[pile.replace("solo.", "")];
   for (let tries = 0; tries < 12; tries++) {
-    const known = isDown() && pile !== "funny" ? list.filter(q => savedAnswers.has(q.ask)) : list;
-    const q = fromPile(pile, known.length ? known : list), made = await build(q);
+    let from = list;
+    if (isDown() && pile !== "funny") { // stick to questions with saved answers, from any category if this one has run out
+      const can = l => l.filter(q => hasAnswers(q.ask)), fresh = l => l.filter(q => !asked.has(pile + q.ask));
+      from = [fresh(can(list)), fresh(can(whole)), can(whole)].find(l => l.length) || list;
+    }
+    const q = pile === "reverse" ? oldestFirst(from)[0] : fromPile(pile, from);
+    asked.add(pile + q.ask);
+    const made = await build(q);
     if (made) return made;
   }
   return null;
 }
+const asked = new Set(); // since the page was opened
 const QUIPS = ["Think like the internet.", "What would your aunt type at 2 a.m.?", "Popular beats clever.", "Someone, somewhere, typed this with one hand.", "No searching. That's the whole game.", "Your search history has prepared you for this.", "Millions of people need answers.", "Wrong answers will be displayed publicly."];
 const LIAR = ["Lie better than last time.", "The truth is usually dumber than you'd think.", "Trust nobody. Especially the quiet one.", "Make it boring. Boring sounds real."];
 const CLOWN = ["Clever is good. Stupid is better.", "Your browser history can't hurt you here.", "Aim for the person who snorts when they laugh.", "Spelling does not count."];
@@ -3731,16 +3774,26 @@ const BUILD = {
     return { ask, cards: four.map(c => ({ ...c, right: c.rank === best })) };
   },
   async reverse(q) {
-    const ends = await endings(q.ask);
+    const down = isDown(), ends = await endings(q.ask);
+    useStart(q.ask);
     if (!ends || ends.length < 5) return null;
-    // Wrong choices must not share an ending with the right one
-    const mine = new Set(ends.flatMap(e => words(e))), wrong = [];
-    for (const o of shuffle(POOL.reverse.filter(x => x !== q && (!isDown() || savedAnswers.has(x.ask)))).slice(0, 9)) {
-      const theirs = await endings(o.ask);
-      if (theirs && theirs.filter(e => mine.has(words(e)[0])).length < 2) wrong.push(o);
+    // Wrong choices are the starts that haven't been on screen for longest, so none comes up twice in a
+    // party. They must not share an ending with the right one either.
+    const mine = new Set(ends.flatMap(e => words(e))), opening = x => x.split(" ").slice(0, 3).join(" "), wrong = [];
+    // With one category picked, a single choice comes from it and the rest from elsewhere, so it doesn't run dry
+    const all = oldestFirst(POOL.reverse.filter(x => x.ask !== q.ask));
+    // Without Google only some starts can be the right answer, so save those and use the others up first
+    const spare = down ? [...all.filter(x => !hasAnswers(x.ask)), ...all.filter(x => hasAnswers(x.ask))] : all;
+    const order = H.cat ? [...spare.filter(x => x.cat === H.cat).slice(0, 1), ...spare.filter(x => x.cat !== H.cat)] : spare;
+    for (const o of order.slice(0, 14)) {
+      if ([q, ...wrong].some(x => opening(x.ask) === opening(o.ask))) continue;
+      const theirs = isDown() ? null : await endings(o.ask);
+      if (theirs && theirs.filter(e => mine.has(words(e)[0])).length > 1) continue;
+      wrong.push(o);
       if (wrong.length === 3) break;
     }
     if (wrong.length < 3) return null;
+    wrong.forEach(x => useStart(x.ask));
     return { ask: q.ask, ends: ends.slice(0, 7).reverse(), cards: shuffle([q, ...wrong]).map(x => ({ text: x.ask + " …", right: x === q })) };
   },
   async fake({ ask, lies }) {
