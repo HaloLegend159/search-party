@@ -3106,11 +3106,11 @@ function fetchSuggestions(q, client) {
   });
 }
 // Returns a list, most popular first, or null when Google can't be reached. Six at a time at most.
-async function suggest(q) {
+async function suggest(q, now) { // now: skip the line, because people are waiting on this one
   const old = Google.memory.get(q);
   if (old && Date.now() - old.at < FRESH) return old.list;
   if (isDown()) return oldAnswer(q);
-  if (Google.busy >= 6) await new Promise(go => Google.line.push(go));
+  if (Google.busy >= 6 && !now) await new Promise(go => Google.line.push(go));
   Google.busy++;
   let list;
   try {
@@ -3254,7 +3254,8 @@ async function placeWord(L, text) {
   let same = L.words.findIndex(x => x.k === k);
   if (same < 0) same = L.words.findIndex(x => x.both && x.both.includes(k));
   if (same >= 0) return { row: same };
-  const real = await isSearched(L.ask, w), ok = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
+  // Never keep a room full of people waiting on Google
+  const real = await Promise.race([isSearched(L.ask, w), wait(1500).then(() => null)]), ok = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
   if (!real && ok) {
     let best = -1, d = ok + 1;
     L.words.forEach((x, i) => { if (Math.abs(x.k.length - k.length) > ok) return; const n = typos(x.k, k); if (n < d) { d = n; best = i; } });
@@ -3318,8 +3319,8 @@ reals::Mix::can you mail | how to unboil | what time does the moon | are there m
 const CATS = [...new Set(POOL.blank.map(q => q.cat))];
 
 // true, false, or null when Google can't be reached
-async function isSearched(ask, guess) {
-  const want = tidy(ask + " " + justAnswer(guess, ask)), list = await suggest(want);
+async function isSearched(ask, guess) { // always goes to the front of the line
+  const want = tidy(ask + " " + justAnswer(guess, ask)), list = await suggest(want, true);
   return list && list.some(x => (tidy(x) + " ").startsWith(want + " "));
 }
 
@@ -3453,6 +3454,8 @@ const SFX = {
     fill(); this.loop = setInterval(fill, 100);
   },
 };
+// A sound that fails must never stop the game
+for (const k of Object.keys(SFX)) if (typeof SFX[k] === "function") { const play = SFX[k]; SFX[k] = function (...a) { try { return play.apply(this, a); } catch (e) { console.warn("sound", k, e); } }; }
 // Each tune is a few chords, a bass line and a melody. 16 steps to a bar; "." is a rest.
 const MINOR = [0, 3, 5, 7, 10, 12, 15, 17], MAJOR = [0, 2, 4, 7, 9, 12, 14, 16];
 const TUNES = {
@@ -3568,7 +3571,7 @@ function enterRoom(back) {
 }
 
 const lead = () => H.players.find(p => p.on);
-const toPhone = (token, m) => H.link.send(TOPIC + H.code + "/down/" + token, m);
+const toPhone = (token, m) => { try { H.link.send(TOPIC + H.code + "/down/" + token, m); } catch (e) { console.warn("send", e); } };
 
 function fromPhone(m, d) {
   const token = String(m.token || "");
@@ -3608,6 +3611,7 @@ function fromPhone(m, d) {
     if (m.t === "lock") {
       me.locked = true;
       lockIn(me);
+      if (H.game === "blank" && H.q.list) placeWord(H.q.list, text).catch(() => {}); // look it up now, ready for the reveal
       SFX.lock();
       renderHost(); checkAllLocked();
     }
@@ -3752,10 +3756,12 @@ const replay = id => { $(id).style.animation = "none"; void $(id).offsetWidth; $
 
 // Waits, but stops counting while paused. Says false if the round was skipped or ended.
 async function beat(ms, run) {
+  H.alive = Date.now() + (H.phase === "drum" ? ms : 0);
   for (let last = Date.now(); ms > 0;) {
     await wait(Math.min(ms, 60));
     const now = Date.now();
     if (!H.paused) ms -= now - last;
+    if (H.paused) H.alive = now + ms;
     last = now;
     if (run !== H.run) return false;
   }
@@ -3827,7 +3833,11 @@ async function nextParty(redo) {
   SFX.whoosh();
   renderHost();
   const slow = setTimeout(() => { if (run === H.run) $("hQuip").textContent = "Asking Google…"; }, 6500);
-  const [on, q] = await Promise.all([beat(first ? 5200 : 2500, run), next.ready]);
+  let [on, q] = await Promise.all([beat(first ? 5200 : 2500, run), Promise.race([next.ready.catch(() => null), wait(12000).then(() => "slow")])]);
+  if (on && (q === "slow" || !q) && run === H.run) { // Google is too slow, so use a saved question
+    Google.downUntil = Date.now() + 40000; showLive();
+    q = await Promise.race([prepare().ready.catch(() => null), wait(9000).then(() => null)]);
+  }
   clearTimeout(slow);
   if (!on || run !== H.run) return;
   if (!q) { toLobby(); $("hUrl").textContent = "Couldn't get any questions. Check the internet, or try another category."; return; }
@@ -3879,9 +3889,9 @@ function tick() {
 function timeUp() {
   clearInterval(H.timer);
   SFX.rush = false;
-  if (H.phase === "pick") return showCards();
+  if (H.phase === "pick") return showCards().catch(rescue);
   if (H.phase !== "guess") return;
-  if (H.game === "blank") return showBoard();
+  if (H.game === "blank") return showBoard().catch(rescue);
   collect();
 }
 
@@ -3934,7 +3944,8 @@ function startPicking() {
 const voters = i => H.players.filter(p => p.pick === i);
 async function showCards() {
   H.phase = "drum";
-  const run = H.run, m = mult();
+  const run = H.run;
+  H.alive = Date.now();
   scoreCards();
   $("hSay").textContent = H.players.every(p => p.pick >= 0) ? "Everybody's in." : "Time's up.";
   drawBoard(false);
@@ -4021,6 +4032,7 @@ function scoreCards() {
 async function showBoard() {
   H.phase = "drum";
   const run = H.run, q = H.q, m = mult(), box = $("hRows");
+  H.alive = Date.now();
   askBar($("hAsk2"), q.ask);
   box.replaceChildren();
   $("hSay").textContent = H.players.every(p => p.locked) ? "Everybody's in." : "Time's up.";
@@ -4033,7 +4045,7 @@ async function showBoard() {
     const at = p.guess === null ? { row: -1, real: null } : await placeWord({ ...q.list, words: list }, p.guess);
     p.row = at.row; p.real = at.real;
   }));
-  if (!await beat(600, run)) return;
+  if (run !== H.run || !await beat(600, run)) return;
   box.append(...list.map((x, i) => {
     const li = el("li", i ? "open" : "open top");
     li.append(el("span", "rk", i + 1), el("span", "tx", x.w), el("span", "who"), el("span", "pt", pointsAt(i) * m));
@@ -4063,7 +4075,11 @@ async function showBoard() {
     $("hSay").textContent = "And the most popular search is…";
     if (!await beat(1700, run)) return;
   }
-  const best = list[0].w;
+  scoreBoard(list);
+  reveal();
+}
+function scoreBoard(list) {
+  const q = H.q, m = mult(), best = (list[0] || { w: "" }).w;
   for (const p of H.players) {
     const top = p.row >= 0 && p.row < 10;
     p.points = (p.row < 0 ? (p.real && !p.bet ? REAL : 0) : pointsAt(p.row) * (p.bet ? (top ? 2 : 0) : 1)) * m;
@@ -4075,8 +4091,37 @@ async function showBoard() {
     p.big = p.guess === null ? "No answer" : p.row >= 0 ? `#${p.row + 1}` : p.real ? "Just off the list" : "Not on the list";
     p.small = (p.bet && p.row >= 0 ? (top ? "You called it! " : "That's not the top 10. ") : "") + (p.row ? `#1 was “${best}”. ` : "");
   }
+}
+
+// ---- Safety net: if a reveal ever breaks or stalls, go straight to the answer and carry on ----
+function rescue(why) {
+  if (H.phase !== "drum") return;
+  console.warn("Skipped ahead to the answer:", why);
+  H.run++; // whatever was stuck stops here
+  try {
+    if (H.game === "blank") {
+      const list = rank(H.q.list).words, box = $("hRows");
+      H.players.forEach(p => { if (p.row === undefined || p.row >= list.length) p.row = -1; });
+      box.style.transition = box.style.transform = "none";
+      box.replaceChildren(...list.slice(0, 40).map((x, i) => {
+        const li = el("li", i ? "open" : "open top"), who = el("span", "who"), got = H.players.filter(p => p.row === i);
+        li.append(el("span", "rk", i + 1), el("span", "tx", x.w), who, el("span", "pt", pointsAt(i) * mult()));
+        if (got.length) { li.classList.add("hit"); addFaces(who, got, 2); }
+        return li;
+      }));
+      scoreBoard(list);
+    } else {
+      [...$("hCards").children].forEach((li, i) => { if (!li.classList.contains("open")) turnCard(i, H.game === "funny" && voters(i).length > 0 && voters(i).length === Math.max(...H.cards.map((c, k) => voters(k).length))); });
+    }
+  } catch (e) { console.warn(e); }
   reveal();
 }
+setInterval(() => {
+  if (H.paused) return;
+  const now = Date.now();
+  if (H.phase === "drum" && now - H.alive > 5000) rescue("stalled");
+  else if ((H.phase === "guess" || H.phase === "pick") && now - H.deadline > 2500) timeUp();
+}, 1000);
 // One line of the board, covered until it is opened. Solo games use these too.
 function rowBar(r, i, points) {
   const li = el("li", i ? "" : "top"), tx = el("span", "tx");
